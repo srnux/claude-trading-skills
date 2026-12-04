@@ -136,3 +136,21 @@ def test_event_odds_network_failure_leaves_the_run_successful(monkeypatch, tmp_p
     rich, rich_md = _run(monkeypatch, tmp_path, ["--event-odds", "--no-eur"])
     assert rich["exposure_ceiling_pct"] is not None
     assert "unavailable" in rich_md.read_text(encoding="utf-8")
+
+
+def test_rate_is_resolved_once_and_json_and_markdown_share_it(monkeypatch, tmp_path):
+    monkeypatch.setattr(_event_odds, "_http_get", fake_fetch)
+    calls = []
+
+    def one_shot(args, offline=False):
+        calls.append(1)
+        # a second resolution would get a different rate (or none, as on a failed fetch)
+        return _fx.FxRate(rate=1.1 if len(calls) == 1 else 2.0, as_of="t", source="test")
+
+    monkeypatch.setattr(_fx, "from_args", one_shot)
+    rich, md_path = _run(monkeypatch, tmp_path, ["--event-odds"])
+    assert len(calls) == 1
+    assert rich["event_odds"]["fx"]["eurusd"] == 1.1
+    md = md_path.read_text(encoding="utf-8")
+    assert "$21,190,287.38 (€19,263,897.62)" in md
+    assert "1 € = $1.1000" in md

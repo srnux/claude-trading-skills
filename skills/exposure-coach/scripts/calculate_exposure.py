@@ -783,8 +783,10 @@ def main():
         result["input_lineage"] = lineage
 
     event_odds_block = None
+    fx_rate = None
     if args.event_odds:
-        event_odds_block = collect_event_odds(now, _fx.from_args(args))
+        fx_rate = _fx.from_args(args)  # resolved once: JSON and Markdown share this rate
+        event_odds_block = collect_event_odds(now, fx_rate)
         result["event_odds"] = event_odds_block
 
     # Ensure output directory exists
@@ -803,7 +805,7 @@ def main():
     if not args.json_only:
         md_content = generate_markdown_report(result)
         if event_odds_block is not None:
-            section = format_event_odds_section(event_odds_block, _fx.from_args(args))
+            section = format_event_odds_section(event_odds_block, fx_rate)
             md_content = md_content.rstrip(NL) + NL + NL + NL.join(section)
         md_path = args.output_dir / f"exposure_posture_{timestamp}.md"
         with open(md_path, "w", encoding="utf-8") as f:
