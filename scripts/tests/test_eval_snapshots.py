@@ -131,7 +131,9 @@ class FakeOdds:
                 {
                     "source": "polymarket",
                     "question": "Cut in Dec?",
-                    "outcomes": [{"name": "Yes", "price": 0.7}, {"name": "No", "price": 0.3}],
+                    "outcomes": [{"name": "No", "price": 0.3}, {"name": "Yes", "price": 0.7}],
+                    "rules": "Resolves Yes if the Fed cuts.",
+                    "fetched_at": "2026-12-04T14:59:59Z",
                     "volume_usd": 50000.0,
                     "end_date": "2026-12-10T00:00:00Z",
                     "illiquid": False,
@@ -144,14 +146,33 @@ class FakeOdds:
         }
 
 
+def test_odds_market_key_falls_back_to_question():
+    class NoUrl(FakeOdds):
+        def fetch_topic(self, topic, now, cfg=None):
+            got = super().fetch_topic(topic, now, cfg)
+            for item in got["odds"]:
+                item["url"] = None
+            return got
+
+    lines = odds_snapshot(NoUrl(), NOW, CallBudget(10))
+    assert lines[0]["market_key"] == "polymarket|Cut in Dec?"
+
+
 def test_odds_snapshot_unavailable_line():
     budget = CallBudget(10)
     lines = odds_snapshot(FakeOdds(), NOW, budget)
-    market = lines[0]
-    assert market["topic"] == "fed" and market["outcome"] == "Yes" and market["price"] == 0.7
-    assert market["volume_usd"] == 50000.0 and market["close_time"] == "2026-12-10T00:00:00Z"
-    assert market["illiquid"] is False and market["url"] == "https://example.test/m"
-    marker = lines[1]
+    assert len(lines) == 3  # two outcome lines for the fed market, one unavailable marker
+    no, yes = lines[0], lines[1]
+    assert (no["outcome"], no["price"]) == ("No", 0.3)
+    assert (yes["outcome"], yes["price"]) == ("Yes", 0.7)
+    assert no["market_key"] == yes["market_key"] == "polymarket|https://example.test/m"
+    assert "outcomes" not in no
+    for market in (no, yes):
+        assert market["topic"] == "fed" and market["rules"] == "Resolves Yes if the Fed cuts."
+        assert market["fetched_at"] == "2026-12-04T14:59:59Z"
+        assert market["volume_usd"] == 50000.0 and market["close_time"] == "2026-12-10T00:00:00Z"
+        assert market["illiquid"] is False and market["url"] == "https://example.test/m"
+    marker = lines[2]
     assert marker["unavailable"] is True and marker["source"] == "kalshi"
     assert marker["topic"] == "oil" and "HTTP 500" in marker["note"]
     assert budget.used == 2
@@ -170,7 +191,7 @@ def test_run_snapshot_counts_and_budget_stop(tmp_path):
     src = _sources()
     src.event_odds = FakeOdds()
     out = run_snapshot(src, "all", {"symbols": ["LH", "SPY"]}, str(tmp_path), NOW, CallBudget(50))
-    assert out["counts"] == {"quotes": 2, "odds": 2}
+    assert out["counts"] == {"quotes": 2, "odds": 3}
     tiny_budget = CallBudget(0)
     src.latest_trades = lambda syms: tiny_budget.spend(1)  # a budget-counted call, as in real runs
     tiny = run_snapshot(src, "quotes", {"symbols": ["LH"]}, str(tmp_path), NOW, tiny_budget)
@@ -248,6 +269,13 @@ def test_score_e2_fails_when_alpaca_route_is_closer(tmp_path):
     for ln in lines:
         ln["tauric_price"], ln["alpaca_route_price"] = 100.05, 100.01
     assert score_e2(_write(tmp_path, lines), 900, SYMS)["verdicts"][0]["pass"] is False
+
+
+@pytest.mark.parametrize("symbols", [None, []])
+def test_score_e2_needs_symbol_list(tmp_path, symbols):
+    r = score_e2(_write(tmp_path, _lines([1, 2, 3, 4, 7])), 900, symbols)
+    assert r["verdicts"][0]["pass"] is None
+    assert r["verdicts"][0]["reason"] == "no symbol list configured"
 
 
 def test_score_e2_incomplete_coverage_is_not_a_pass(tmp_path):

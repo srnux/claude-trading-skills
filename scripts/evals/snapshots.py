@@ -144,7 +144,7 @@ def quote_snapshot(
 
 
 def odds_snapshot(event_odds, now_utc: datetime, budget: CallBudget) -> list[dict]:
-    """One line per market per topic; a topic with unavailable sources adds a marker line."""
+    """One line per outcome of each market per topic; a topic with unavailable sources adds a marker line."""
     cfg = event_odds.load_topics()
     ts = _iso(now_utc)
     lines: list[dict] = []
@@ -152,23 +152,26 @@ def odds_snapshot(event_odds, now_utc: datetime, budget: CallBudget) -> list[dic
         budget.spend(1)  # approximate: one unit per topic, however many requests it makes
         got = event_odds.fetch_topic(topic, now_utc, cfg)
         for item in got.get("odds") or []:
-            outcomes = item.get("outcomes") or []
-            first = outcomes[0] if outcomes else {}
-            lines.append(
-                {
-                    "ts": ts,
-                    "topic": topic,
-                    "source": item.get("source"),
-                    "question": item.get("question"),
-                    "outcome": first.get("name"),
-                    "price": first.get("price"),
-                    "outcomes": outcomes,
-                    "volume_usd": item.get("volume_usd"),
-                    "close_time": item.get("end_date"),
-                    "illiquid": item.get("illiquid"),
-                    "url": item.get("url"),
-                }
-            )
+            key_part = item.get("url") or item.get("question")
+            market_key = f"{item.get('source')}|{key_part}"
+            for outcome in item.get("outcomes") or []:
+                lines.append(
+                    {
+                        "ts": ts,
+                        "fetched_at": item.get("fetched_at"),
+                        "topic": topic,
+                        "source": item.get("source"),
+                        "market_key": market_key,
+                        "question": item.get("question"),
+                        "rules": item.get("rules"),
+                        "outcome": outcome.get("name"),
+                        "price": outcome.get("price"),
+                        "volume_usd": item.get("volume_usd"),
+                        "close_time": item.get("end_date"),
+                        "illiquid": item.get("illiquid"),
+                        "url": item.get("url"),
+                    }
+                )
         for source in got.get("unavailable") or []:
             note = "; ".join(n for n in got.get("notes") or [] if source in n) or "unavailable"
             lines.append(
@@ -268,11 +271,11 @@ def score_e2(paths: list[str], stale_after: int, symbols: list[str] | None = Non
         d = _session_date(ln)
         if d:
             by_date.setdefault(d, []).append(ln)
-    expected = set(symbols) if symbols else {ln.get("symbol") for ln in regular if ln.get("symbol")}
+    expected = set(symbols or [])
     complete = {
         d
         for d, rows in by_date.items()
-        if expected and expected <= {r.get("symbol") for r in rows if _scorable(r)}
+        if expected <= {r.get("symbol") for r in rows if _scorable(r)}
     }
     scored = [ln for d in sorted(complete) for ln in by_date[d] if _scorable(ln)]
 
@@ -300,7 +303,9 @@ def score_e2(paths: list[str], stale_after: int, symbols: list[str] | None = Non
         metrics["mcap_present_share"] = round(
             sum(1 for ln in scored if ln.get("tauric_has_mcap") is True) / len(scored), 4
         )
-    if len(by_date) < MIN_SESSIONS:
+    if not expected:
+        verdict["reason"] = "no symbol list configured"
+    elif len(by_date) < MIN_SESSIONS:
         verdict["reason"] = f"need {MIN_SESSIONS} sessions"
     elif len(complete) < MIN_SESSIONS:
         verdict["reason"] = "incomplete coverage"
