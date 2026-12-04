@@ -49,21 +49,26 @@ artifacts:
     files:
       canonical: 07_validated_setups.json
   - step: 8
+    artifact_id: candidate_metrics
+    skill: swing-candidate-metrics
+    files:
+      canonical: 07b_candidate_metrics.json
+  - step: 9
     artifact_id: position_sizing
     skill: position-sizer
     files:
       canonical: 08_position_sizing.json
-  - step: 9
+  - step: 10
     artifact_id: trade_plans
     skill: breakout-trade-planner
     files:
       canonical: 09_trade_plans.json
-  - step: 10
+  - step: 11
     artifact_id: candidate_journal_entry
     skill: trader-memory-core
     files:
       canonical: 10_candidate_journal_entry.yaml
-  - step: 11
+  - step: 12
     artifact_id: pre_trade_discipline_decision
     skill: pre-trade-discipline-gate
     files:

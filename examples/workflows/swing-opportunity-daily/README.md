@@ -16,7 +16,9 @@ pre-trade discipline gate.
 | [`sample-run-full-path/`](sample-run-full-path/) | all included | `GO` after four optional screens and an optional trade plan |
 
 The required-only variant includes only artifacts marked `required: true`.
-The full path includes all eleven artifacts in the workflow manifest. The
+The full path includes all twelve artifacts in the workflow manifest,
+including the synthetic `07b_candidate_metrics.json` (made-up figures for the
+fictional `EXMPL`; evidence only, never a gate). The
 upstream exposure fixture is recorded separately as a prerequisite input, not
 as an artifact produced by this workflow.
 

@@ -28,8 +28,8 @@ def test_swing_spec_runs_three_native_cli_steps_and_manual_screens() -> None:
     summary = replay_module.validate_spec(ROOT, SPEC)
 
     assert summary["workflow_id"] == "swing-opportunity-daily"
-    assert summary["native_steps"] == [1, 8, 11]
-    assert summary["manual_contract_steps"] == [2, 3, 4, 5, 6, 7, 9, 10]
+    assert summary["native_steps"] == [1, 9, 12]
+    assert summary["manual_contract_steps"] == [2, 3, 4, 5, 6, 7, 8, 10, 11]
 
 
 def test_required_only_replays_core_steps_and_skips_optional(tmp_path: Path) -> None:
@@ -77,7 +77,7 @@ def test_required_only_replays_core_steps_and_skips_optional(tmp_path: Path) -> 
     assert not (output / "09_trade_plans.json").exists()
 
     manifest = load_yaml(output / "manifest.yaml")
-    assert manifest["completed_steps"] == [1, 2, 7, 8, 10, 11]
+    assert manifest["completed_steps"] == [1, 2, 7, 9, 11, 12]
     assert manifest["optional_steps_skipped"] == [
         {
             "step": 3,
@@ -91,7 +91,16 @@ def test_required_only_replays_core_steps_and_skips_optional(tmp_path: Path) -> 
         },
         {"step": 5, "skill": "canslim-screener", "reason": "required-only executable replay"},
         {"step": 6, "skill": "theme-detector", "reason": "required-only executable replay"},
-        {"step": 9, "skill": "breakout-trade-planner", "reason": "required-only executable replay"},
+        {
+            "step": 8,
+            "skill": "swing-candidate-metrics",
+            "reason": "required-only executable replay",
+        },
+        {
+            "step": 10,
+            "skill": "breakout-trade-planner",
+            "reason": "required-only executable replay",
+        },
     ]
 
 
@@ -182,7 +191,7 @@ def test_swing_manifest_discloses_synthesized_checklist_evidence(
     assert "no broker order is submitted" in limitations
     assert "neither fixture GO nor NO_GO authorizes a real trade" in limitations
     assert variant_disclosure in limitations
-    discipline_entry = next(item for item in manifest["artifacts"] if item["step"] == 11)
+    discipline_entry = next(item for item in manifest["artifacts"] if item["step"] == 12)
     assert discipline_entry["execution_mode"] == "native_cli"
     discipline = json.loads((output / "11_pre_trade_discipline_decision.json").read_text())
     assert discipline["overall_decision"] == expected_decision
@@ -256,7 +265,7 @@ def test_vcp_candidate_symbol_mismatch_halts_validate_setups(tmp_path: Path) -> 
 
 def test_trade_plan_price_mismatch_halts_discipline_fail_closed(tmp_path: Path) -> None:
     def tamper_after_plan(step: int, artifacts: dict[str, dict]) -> None:
-        if step == 9:
+        if step == 10:
             path = Path(artifacts["trade_plans"]["files"]["canonical"])
             plan = json.loads(path.read_text())
             plan["plans"][0]["entry_price"] = 99.0
@@ -391,3 +400,55 @@ def test_runtime_output_cannot_overlap_repo_sources_or_goldens(
         execute_replay(ROOT, SPEC, "required-only", output_dir)
 
     assert {path: path.read_bytes() for path in protected_files} == before
+
+
+def test_full_path_records_candidate_metrics_as_evidence_only(tmp_path: Path) -> None:
+    output = tmp_path / "full"
+    execute_replay(ROOT, SPEC, "full-path", output)
+    metrics = json.loads((output / "07b_candidate_metrics.json").read_text())
+
+    assert metrics["meta"]["tickers"] == ["EXMPL"]
+    assert metrics["EXMPL"]["company_name"] == "Example Corp"
+    assert metrics["EXMPL"]["last_close_eur"] == 46.39
+    assert metrics["market_events"]["context_only"] is True
+    manifest = load_yaml(output / "manifest.yaml")
+    entry = next(item for item in manifest["artifacts"] if item["step"] == 8)
+    assert entry["artifact_id"] == "candidate_metrics"
+    assert entry["skill"] == "swing-candidate-metrics"
+    assert entry["execution_mode"] == "manual_contract"
+
+
+def test_required_only_skips_candidate_metrics(tmp_path: Path) -> None:
+    output = tmp_path / "required"
+    execute_replay(ROOT, SPEC, "required-only", output)
+    assert not (output / "07b_candidate_metrics.json").exists()
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (lambda m: m["meta"].__setitem__("tickers", ["OTHER"]), "not a validated setup"),
+        (lambda m: m["EXMPL"].__setitem__("last_close_eur", 50.0), "last_close_eur"),
+        (lambda m: m["market_events"].__setitem__("context_only", False), "context_only"),
+        (lambda m: m["EXMPL"].pop("var95"), "missing fields"),
+        (lambda m: m["EXMPL"].__setitem__("verdict", "GO"), "gate verdict"),
+    ],
+)
+def test_candidate_metrics_contract_violations_halt(tmp_path: Path, mutate, message: str) -> None:
+    metrics = json.loads((SPEC.parent / "replay-inputs/candidate-metrics.json").read_text())
+    mutate(metrics)
+    input_dir = tmp_path / "inputs"
+    input_dir.mkdir()
+    override = input_dir / "candidate-metrics.json"
+    override.write_text(json.dumps(metrics), encoding="utf-8")
+
+    with pytest.raises(ReplayError, match=message):
+        execute_replay(
+            ROOT,
+            SPEC,
+            "full-path",
+            tmp_path / "published",
+            input_overrides={"candidate_metrics": override},
+        )
+
+    assert not (tmp_path / "published").exists()
