@@ -77,7 +77,7 @@ The Markdown twin `reports/swing_metrics_<…>.md` shows every USD amount as
 
 - `scripts/metrics.py` — the CLI and the metric computations.
 - `scripts/portfolio_reader.py` — maps Trade Republic holdings to tradable symbols.
-- `scripts/catalysts.py` — catalyst check for large recent moves (placeholder, filled later).
+- `scripts/catalysts.py` — catalyst check for large recent moves (searches news by company name for large moves; at most 12 searches per ticker).
 - `references/columns.md` — every JSON field, its unit, price basis and source chain.
 - `references/symbol-map.md` — type rules and overrides for the portfolio mapping.
 - Vendored, generated or synced (do not edit): `fmp_client.py`, `_alpaca_data.py`,

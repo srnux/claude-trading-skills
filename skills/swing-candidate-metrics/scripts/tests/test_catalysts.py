@@ -61,7 +61,7 @@ def test_queries_use_company_name_not_ticker():
     assert out[0]["publisher"] == "Barchart"
 
 
-def test_search_window_is_session_and_day_after():
+def test_search_window_is_session_and_next_trading_day():
     router = FakeRouter([_article("x", "2026-11-04T12:00:00Z")])
     catalysts.find_catalysts("LH", "Labcorp", BARS, router)
     kw = router.calls[0][2]
@@ -174,3 +174,41 @@ def test_market_data_routes_news_and_profile():
     bare = metrics.MarketData(FakeClient({}), tauric=None, fmp_enabled=False)
     out = catalysts.find_catalysts("LH", "Labcorp", BARS, bare)
     assert out[0]["searches"][0]["searched"] is False
+
+
+def test_friday_move_searches_through_monday():
+    bars = _bars([100, 100, 100, 100, 106, 106], start="2026-11-02")
+    assert bars[4]["date"] == "2026-11-06"  # Friday
+    router = FakeRouter([_article("x", "2026-11-09T12:00:00Z")])
+    out = catalysts.find_catalysts("LH", "Labcorp", bars, router)
+    kw = router.calls[0][2]
+    assert kw["since"] == "2026-11-06" and kw["until"] == "2026-11-09"
+    assert out[0]["after_move"] is False
+    router = FakeRouter([_article("x", "2026-11-10T01:00:00Z")])
+    assert catalysts.find_catalysts("LH", "Labcorp", bars, router)[0]["after_move"] is True
+
+
+def test_search_cap_keeps_largest_moves():
+    closes = [100.0]
+    for i in range(14):  # alternating moves, sizes 3.0 .. 4.3 percent
+        closes.append(closes[-1] * (1 + (3 + i * 0.1) / 100 * (1 if i % 2 == 0 else -1)))
+    bars = _bars(closes)
+    router = FakeRouter(notes=["tauric: empty"])
+    out = catalysts.find_catalysts("LH", "Labcorp", bars, router)
+    assert len(out) == 14
+    assert len([c for c in router.calls if c[0] == "news"]) == 12
+    skipped = [e for e in out if not e["searches"][0]["searched"]]
+    assert len(skipped) == 2
+    assert all("cap of 12" in e["note"] for e in skipped)
+    assert sorted(abs(e["move_pct"]) for e in skipped) == [3.0, 3.1]
+
+
+def test_not_configured_stops_after_first_call():
+    bars = _bars([100, 104, 100, 105, 100])
+    router = FakeRouter(notes=["tauric: not_configured"])
+    out = catalysts.find_catalysts("LH", "Labcorp", bars, router)
+    assert len(out) == 4
+    assert len([c for c in router.calls if c[0] == "news"]) == 1
+    assert all(not e["searches"][0]["searched"] for e in out)
+    assert all("not searched" in e["note"] for e in out)
+    assert "not_configured" in out[0]["note"] or "not searched" in out[0]["note"]

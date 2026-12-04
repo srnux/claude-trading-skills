@@ -41,7 +41,7 @@ the script keeps FMP out of the bar and quote chains.
 | `analyst_target_mean`, `analyst_target_mean_eur` | USD, EUR | Mean analyst price target. |
 | `target_headroom_pct` | % | `analyst_target_mean` ÷ `last_close` − 1, × 100. |
 | `company_name` | text | Company name when a source gave one (news is searched by name, never by ticker). |
-| `catalysts` | list | News behind large recent moves (empty until the catalyst check lands). |
+| `catalysts` | list | News behind large recent moves (searched by company name; at most 12 searches per ticker, the rest listed as not searched). |
 
 ## Top-level blocks
 
