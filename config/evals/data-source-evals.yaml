@@ -2,6 +2,7 @@ version: 1
 budget: {max_calls: 600}
 e1:
   days: 252
+  min_symbols: 10   # fewer symbols is a smoke run: every verdict is NOT CHECKED
   thresholds:
     median_abs_bp: 2.0
     share_over_10bp: 0.005

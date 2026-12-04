@@ -23,6 +23,7 @@ from scripts.evals.e1_prices import (  # noqa: E402
 
 CFG = {
     "days": 5,
+    "min_symbols": 1,
     "thresholds": {
         "median_abs_bp": 2.0,
         "share_over_10bp": 0.005,
@@ -82,7 +83,8 @@ class FakeFmp:
     def get_historical_prices(self, sym, days, purpose="returns"):
         if self.budget:
             self.budget.spend(1)
-        return {"symbol": sym, "historical": rows(adj=self.adj)}
+        hist = [dict(r, dataSource="fmp") for r in rows(adj=self.adj)]
+        return {"symbol": sym, "historical": hist, "dataSource": "fmp"}
 
 
 def test_align_by_date_not_index():
@@ -233,9 +235,91 @@ def test_too_few_sessions_is_not_a_pass():
     short = DATES[:10]
     src.alpaca.daily_bars = lambda syms, days: {s: rows(adj=False, dates=short) for s in syms}
     src.fmp.get_historical_prices = lambda sym, days, purpose="returns": {
-        "historical": rows(dates=short)
+        "historical": [dict(r, dataSource="fmp") for r in rows(dates=short)],
+        "dataSource": "fmp",
     }
     res = run_e1(src, ["A"], CFG, b)
     verdicts = {v["name"]: v for v in res["verdicts"]}
     assert verdicts["Alpaca bars"]["pass"] is None
     assert "too little data" in verdicts["Alpaca bars"]["reason"]
+
+
+LONG = [(date(2026, 12, 4) - timedelta(days=i)).isoformat() for i in range(252)]
+
+
+class LongFmp(FakeFmp):
+    def get_historical_prices(self, sym, days, purpose="returns"):
+        hist = [dict(r, dataSource="fmp") for r in rows(dates=LONG)]
+        return {"symbol": sym, "historical": hist, "dataSource": "fmp"}
+
+
+def _long_cfg(**extra):
+    return {**CFG, "days": 252, **extra}
+
+
+def test_short_tauric_history_is_not_a_pass_and_shows_the_gap():
+    b = CallBudget(50)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=LongFmp(b))
+    src.tauric.daily_bars = lambda sym, days: {
+        "rows": rows(adj=False, dates=LONG[:30]),
+        "provisional_dates": [],
+    }
+    src.alpaca.daily_bars = lambda syms, days: {s: rows(adj=False, dates=LONG) for s in syms}
+    res = run_e1(src, ["A"], _long_cfg(), b)
+    verdicts = {v["name"]: v for v in res["verdicts"]}
+    assert verdicts["Tauric bars"]["pass"] is not True
+    assert verdicts["Alpaca bars"]["pass"] is True
+    detail = res["per_symbol"]["A"]["tauric_vs_fmp_adj"]
+    assert detail["n"] == 30 and detail["missing"] == 252 - 30 - e1_prices.EDGE_SLACK
+    assert res["metrics"]["missing_share"]["tauric"] > 0.8
+    assert "A (tauric: short history)" in res["not_checked"]
+
+
+def test_edge_slack_excuses_a_few_sessions_only():
+    b = CallBudget(50)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=LongFmp(b))
+    src.alpaca.daily_bars = lambda syms, days: {s: rows(adj=False, dates=LONG[2:-3]) for s in syms}
+    src.tauric.daily_bars = lambda sym, days: {
+        "rows": rows(adj=False, dates=LONG[8:]),
+        "provisional_dates": [],
+    }
+    res = run_e1(src, ["A"], _long_cfg(), b)
+    assert res["per_symbol"]["A"]["alpaca_vs_fmp"]["missing"] == 0
+    assert res["per_symbol"]["A"]["tauric_vs_fmp_adj"]["missing"] == 3  # 8 recent, 5 excused
+
+
+def test_smoke_run_below_min_symbols_is_not_checked():
+    b = CallBudget(50)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=FakeFmp(b))
+    cfg = {k: v for k, v in CFG.items() if k != "min_symbols"}
+    res = run_e1(src, ["A", "B"], cfg, b)
+    for v in res["verdicts"]:
+        assert v["pass"] is None and v["reason"] == "smoke run: fewer than 10 symbols"
+
+
+def test_fmp_reference_from_another_source_is_not_checked():
+    b = CallBudget(50)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=FakeFmp(b))
+    src.fmp.get_historical_prices = lambda sym, days, purpose="returns": {
+        "historical": [dict(r, dataSource="tauric") for r in rows()],
+        "dataSource": "tauric",
+    }
+    res = run_e1(src, ["A"], CFG, b)
+    assert "A (FMP reference not from FMP)" in res["not_checked"]
+    assert all(v["pass"] is None for v in res["verdicts"])
+    assert res["per_symbol"]["A"] == {}
+
+
+def test_fmp_reference_with_foreign_route_source_is_not_checked():
+    b = CallBudget(50)
+    fmp = FakeFmp(b)
+    fmp.last_route_source = "alpaca"
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=fmp)
+    res = run_e1(src, ["A"], CFG, b)
+    assert "A (FMP reference not from FMP)" in res["not_checked"]
+
+
+def test_config_sets_e1_min_symbols_to_10():
+    from scripts.evals._sources import load_config
+
+    assert load_config()["e1"]["min_symbols"] == 10
