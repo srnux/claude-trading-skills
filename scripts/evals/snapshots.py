@@ -11,6 +11,7 @@ from __future__ import annotations
 import glob
 import json
 import statistics
+import sys
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -24,6 +25,9 @@ HOLIDAY_TRADE_AGE = timedelta(hours=12)
 TAURIC_BATCH = 50
 MIN_SESSIONS = 5
 STALE_CORRECT_MIN = 0.99
+TAURIC_COVERAGE_MIN = 0.99
+MAX_UNSCORABLE_SHARE = 0.01
+SNAPSHOT_VERSION = 1
 
 NAME_E2 = "Tauric stays first in quotes"
 DECIDES_E2 = "Tauric keeps its first place in the quotes routing chain"
@@ -33,7 +37,10 @@ EXPLANATIONS = {
     "(1 bp = 0.01%); smaller is better.",
     "alpaca_route_median_err_bp": "The same gap for the price the Alpaca route gives (bp).",
     "stale_correct_share": "Share of regular-session lines where Tauric's stale flag matched "
-    "what the trade times show; 99% or more is needed.",
+    "what the trade times show (a missing Tauric quote counts as wrong); 99% or more is needed.",
+    "tauric_coverage_share": "Share of regular-session lines with a trade price where Tauric "
+    "returned a usable quote (price, time and stale flag); 99% or more is needed.",
+    "unscorable_share": "Share of regular-session lines with no trade price to compare against.",
     "mcap_present_share": "Share of Tauric quotes that carry a market cap (information only).",
     "n_lines": "How many snapshot lines were read in total.",
     "n_sessions": "How many different regular trading days had snapshot lines.",
@@ -97,16 +104,24 @@ def quote_snapshot(
 ) -> list[dict]:
     """One line per symbol: latest trade, raw Tauric quote and Alpaca-route price side by side."""
     trades: dict[str, dict] = {}
-    if sources.latest_trades is not None:
+    notes: list[str] = []
+    if sources.latest_trades is None:
+        notes.append("latest trades not configured")
+    else:
         try:
             trades = sources.latest_trades(symbols) or {}
         except BudgetExhausted:
             raise
-        except Exception:  # noqa: BLE001 - lines are still written, trade fields stay empty
+        except Exception as exc:  # noqa: BLE001 - lines are still written, trade fields stay empty
             trades = {}
+            notes.append(f"latest trades failed ({type(exc).__name__})")
     tauric: dict[str, dict] = {}
     if sources.tauric is not None:
-        tauric, _ = _raw_tauric_quotes(sources, symbols)
+        tauric, tauric_note = _raw_tauric_quotes(sources, symbols)
+        if tauric_note:
+            notes.append(tauric_note)
+    for note in notes:
+        print(f"warning: {note}", file=sys.stderr)
     route: dict[str, dict] = {}
     if sources.alpaca is not None:
         try:
@@ -125,21 +140,23 @@ def quote_snapshot(
     for sym in symbols:
         t = trades.get(sym) or {}
         q = tauric.get(sym) or {}
-        lines.append(
-            {
-                "ts": _iso(now_utc),
-                "session": session,
-                "symbol": sym,
-                "trade_price": t.get("price"),
-                "trade_time": t.get("time"),
-                "tauric_price": q.get("price"),
-                "tauric_time": q.get("price_time"),
-                "tauric_stale": q.get("stale"),
-                "tauric_age_s": q.get("price_age_seconds"),
-                "tauric_has_mcap": (q.get("market_cap") is not None) if q else None,
-                "alpaca_route_price": (route.get(sym) or {}).get("price"),
-            }
-        )
+        line = {
+            "v": SNAPSHOT_VERSION,
+            "ts": _iso(now_utc),
+            "session": session,
+            "symbol": sym,
+            "trade_price": t.get("price"),
+            "trade_time": t.get("time"),
+            "tauric_price": q.get("price"),
+            "tauric_time": q.get("price_time"),
+            "tauric_stale": q.get("stale"),
+            "tauric_age_s": q.get("price_age_seconds"),
+            "tauric_has_mcap": (q.get("market_cap") is not None) if q else None,
+            "alpaca_route_price": (route.get(sym) or {}).get("price"),
+        }
+        if notes:
+            line["note"] = "; ".join(notes)
+        lines.append(line)
     return lines
 
 
@@ -152,11 +169,13 @@ def odds_snapshot(event_odds, now_utc: datetime, budget: CallBudget) -> list[dic
         budget.spend(1)  # approximate: one unit per topic, however many requests it makes
         got = event_odds.fetch_topic(topic, now_utc, cfg)
         for item in got.get("odds") or []:
-            key_part = item.get("url") or item.get("question")
-            market_key = f"{item.get('source')}|{key_part}"
+            # the identity fetch_topic dedupes on is (url, question): a url alone is shared by
+            # every strike of an event (Polymarket slug, Kalshi series)
+            market_key = "|".join(str(item.get(k) or "") for k in ("source", "url", "question"))
             for outcome in item.get("outcomes") or []:
                 lines.append(
                     {
+                        "v": SNAPSHOT_VERSION,
                         "ts": ts,
                         "fetched_at": item.get("fetched_at"),
                         "topic": topic,
@@ -175,7 +194,14 @@ def odds_snapshot(event_odds, now_utc: datetime, budget: CallBudget) -> list[dic
         for source in got.get("unavailable") or []:
             note = "; ".join(n for n in got.get("notes") or [] if source in n) or "unavailable"
             lines.append(
-                {"ts": ts, "topic": topic, "source": source, "unavailable": True, "note": note}
+                {
+                    "v": SNAPSHOT_VERSION,
+                    "ts": ts,
+                    "topic": topic,
+                    "source": source,
+                    "unavailable": True,
+                    "note": note,
+                }
             )
     return lines
 
@@ -195,12 +221,15 @@ def run_snapshot(
     """Capture ``what`` (quotes, odds or all); returns counts per kind and any stop reason."""
     if what not in ("quotes", "odds", "all"):
         raise ValueError(f"unknown snapshot kind: {what}")
-    result: dict = {"counts": {}, "paths": {}, "notes": []}
+    result: dict = {"counts": {}, "paths": {}, "notes": [], "usable": {}}
     if what in ("quotes", "all"):
         try:
             lines = quote_snapshot(sources, list(cfg["symbols"]), now_utc, budget)
             result["paths"]["quotes"] = append_jsonl(lines, out_dir, "quotes", now_utc)
             result["counts"]["quotes"] = len(lines)
+            result["usable"]["quotes"] = sum(
+                1 for ln in lines if _num(ln.get("trade_price")) is not None
+            )
         except BudgetExhausted as exc:
             result["notes"].append(f"quotes not saved: {exc}")
     if what in ("odds", "all"):
@@ -211,6 +240,7 @@ def run_snapshot(
                 lines = odds_snapshot(sources.event_odds, now_utc, budget)
                 result["paths"]["odds"] = append_jsonl(lines, out_dir, "odds", now_utc)
                 result["counts"]["odds"] = len(lines)
+                result["usable"]["odds"] = sum(1 for ln in lines if not ln.get("unavailable"))
             except BudgetExhausted as exc:
                 result["notes"].append(f"odds not saved: {exc}")
     return result
@@ -242,15 +272,21 @@ def _num(v) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def _scorable(line: dict) -> bool:
+def _ref_ok(line: dict) -> bool:
+    """A usable reference: a positive Alpaca trade price with a readable trade time."""
+    return (_num(line.get("trade_price")) or 0) > 0 and _parse(line.get("trade_time")) is not None
+
+
+def _tauric_ok(line: dict) -> bool:
     return (
-        all(_num(line.get(k)) is not None for k in ("trade_price", "tauric_price"))
-        and (_num(line.get("alpaca_route_price")) is not None)
+        _num(line.get("tauric_price")) is not None
         and isinstance(line.get("tauric_stale"), bool)
-        and _parse(line.get("trade_time")) is not None
         and _parse(line.get("tauric_time")) is not None
-        and (_num(line.get("trade_price")) or 0) > 0
     )
+
+
+def _scorable(line: dict) -> bool:
+    return _ref_ok(line) and _tauric_ok(line) and _num(line.get("alpaca_route_price")) is not None
 
 
 def _err_bp(price: float, ref: float) -> float:
@@ -278,6 +314,15 @@ def score_e2(paths: list[str], stale_after: int, symbols: list[str] | None = Non
         if expected <= {r.get("symbol") for r in rows if _scorable(r)}
     }
     scored = [ln for d in sorted(complete) for ln in by_date[d] if _scorable(ln)]
+    # A line with a trade price but no usable Tauric quote is a Tauric failure, never skipped.
+    with_ref = [ln for ln in regular if _ref_ok(ln)]
+    tauric_fail = sum(1 for ln in with_ref if not _tauric_ok(ln))
+    unscorable_share = (len(regular) - len(with_ref)) / len(regular) if regular else None
+    tauric_cov = (len(with_ref) - tauric_fail) / len(with_ref) if with_ref else None
+    alpaca_missing = sum(
+        1 for ln in with_ref if _tauric_ok(ln) and _num(ln.get("alpaca_route_price")) is None
+    )
+    usable_ref = [ln for d in sorted(complete) for ln in by_date[d] if _ref_ok(ln)]
 
     metrics: dict = {
         "n_lines": len(lines),
@@ -288,6 +333,8 @@ def score_e2(paths: list[str], stale_after: int, symbols: list[str] | None = Non
         "alpaca_route_median_err_bp": None,
         "stale_correct_share": None,
         "mcap_present_share": None,
+        "tauric_coverage_share": None if tauric_cov is None else round(tauric_cov, 4),
+        "unscorable_share": None if unscorable_share is None else round(unscorable_share, 4),
     }
     verdict = {"name": NAME_E2, "decides": DECIDES_E2, "pass": None}
     if scored:
@@ -297,9 +344,11 @@ def score_e2(paths: list[str], stale_after: int, symbols: list[str] | None = Non
         for ln in scored:
             gap = (_parse(ln["trade_time"]) - _parse(ln["tauric_time"])).total_seconds()
             right += ln["tauric_stale"] == (gap > stale_after)
+        # Tauric failures on complete days count as errors in the stale-correctness share.
+        failures_in_scope = sum(1 for ln in usable_ref if not _tauric_ok(ln))
         metrics["tauric_median_err_bp"] = round(statistics.median(t_err), 4)
         metrics["alpaca_route_median_err_bp"] = round(statistics.median(a_err), 4)
-        metrics["stale_correct_share"] = round(right / len(scored), 4)
+        metrics["stale_correct_share"] = round(right / (len(scored) + failures_in_scope), 4)
         metrics["mcap_present_share"] = round(
             sum(1 for ln in scored if ln.get("tauric_has_mcap") is True) / len(scored), 4
         )
@@ -307,6 +356,15 @@ def score_e2(paths: list[str], stale_after: int, symbols: list[str] | None = Non
         verdict["reason"] = "no symbol list configured"
     elif len(by_date) < MIN_SESSIONS:
         verdict["reason"] = f"need {MIN_SESSIONS} sessions"
+    elif unscorable_share is None or unscorable_share > MAX_UNSCORABLE_SHARE:
+        verdict["reason"] = "reference price missing"
+    elif tauric_cov is None or tauric_cov < TAURIC_COVERAGE_MIN:
+        verdict["pass"] = False
+        verdict["reason"] = (
+            f"Tauric quote missing on {round((1 - (tauric_cov or 0)) * 100)}% of snapshots"
+        )
+    elif alpaca_missing / len(with_ref) > MAX_UNSCORABLE_SHARE:
+        verdict["reason"] = "Alpaca route price missing"
     elif len(complete) < MIN_SESSIONS:
         verdict["reason"] = "incomplete coverage"
     else:

@@ -125,14 +125,22 @@ def alpaca_latest_trades(symbols: list[str], http_get: Callable | None = None) -
     key_id = (os.getenv("ALPACA_API_KEY") or "").strip()
     secret = (os.getenv("ALPACA_SECRET_KEY") or "").strip()
     feed = (os.getenv("ALPACA_DATA_FEED") or "sip").strip().lower()
-    url = f"{LATEST_TRADES_URL}?symbols={','.join(symbols)}&feed={feed}"
     headers = {"APCA-API-KEY-ID": key_id, "APCA-API-SECRET-KEY": secret}
-    try:
-        data = (http_get or _default_http_get)(url, headers, 30)
-    except Exception as exc:  # noqa: BLE001 - re-raised with keys removed
-        raise RuntimeError(
-            f"alpaca latest trades failed: {_scrub(str(exc), [key_id, secret])}"
-        ) from None
+    getter = http_get or _default_http_get
+    data = None
+    for attempt in range(2):
+        url = f"{LATEST_TRADES_URL}?symbols={','.join(symbols)}&feed={feed}"
+        try:
+            data = getter(url, headers, 30)
+            break
+        except Exception as exc:  # noqa: BLE001 - re-raised with keys removed
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status == 403 and feed != "iex" and attempt == 0:
+                feed = "iex"  # as _alpaca_data.py does: a plan without sip gets one retry on iex
+                continue
+            raise RuntimeError(
+                f"alpaca latest trades failed: {_scrub(str(exc), [key_id, secret])}"
+            ) from None
     out: dict[str, dict] = {}
     for sym, trade in (data.get("trades") or {}).items():
         out[sym] = {"price": float(trade["p"]), "time": trade["t"]}
