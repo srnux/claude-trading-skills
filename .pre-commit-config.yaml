@@ -220,10 +220,10 @@ repos:
         pass_filenames: false
 
       - id: riskstats-drift
-        name: Risk stats drift check (vendored _riskstats.py copies)
+        name: Risk stats drift check (vendored _riskstats.py and _indicators.py copies)
         entry: python3 scripts/sync_riskstats.py --check
         language: system
-        files: '^(scripts/riskstats/.*|scripts/sync_riskstats\.py|skills/[^/]+/scripts/_riskstats\.py)$'
+        files: '^(scripts/riskstats/.*|scripts/sync_riskstats\.py|skills/[^/]+/scripts/_(riskstats|indicators)\.py)$'
         pass_filenames: false
 
       - id: compat-matrix-drift
