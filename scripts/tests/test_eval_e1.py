@@ -1,6 +1,7 @@
 """Tests for E1 price agreement. No network: every source is a fake."""
 
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -30,7 +31,7 @@ CFG = {
         "missing_share": 0.002,
     },
 }
-DATES = ["2026-12-04", "2026-12-03", "2026-12-02", "2026-12-01", "2026-11-30"]
+DATES = [(date(2026, 12, 4) - timedelta(days=i)).isoformat() for i in range(25)]  # newest first
 
 
 def rows(close=100.0, volume=1000, adj=True, dates=DATES):
@@ -122,7 +123,7 @@ def test_provisional_sessions_excluded():
     src = Sources(tauric=FakeTauric(b, provisional=DATES[:2]), alpaca=FakeAlpaca(b), fmp=FakeFmp(b))
     res = run_e1(src, ["AAA"], CFG, b)
     assert res["provisional_excluded"] == 2
-    assert res["per_symbol"]["AAA"]["tauric_vs_fmp_adj"]["n"] == 3
+    assert res["per_symbol"]["AAA"]["tauric_vs_fmp_adj"]["n"] == 23
 
 
 def test_missing_source_not_failed():
@@ -141,9 +142,10 @@ def test_budget_exhausted_lists_unchecked():
     src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=FakeFmp(b))
     syms = ["A", "B", "C", "D", "E"]
     res = run_e1(src, syms, CFG, b)
-    assert res["not_checked"]
-    assert any("D" in item or "E" in item for item in res["not_checked"])
-    assert all(v["pass"] is not True for v in res["verdicts"]) or res["not_checked"]
+    listed = [item.split(" ")[0] for item in res["not_checked"]]
+    assert sorted(listed) == ["B", "C", "D", "E"]  # exactly the unprocessed, no duplicates
+    assert all(v["pass"] is not True for v in res["verdicts"])
+    assert all("incomplete coverage: 1 of 5" in v["reason"] for v in res["verdicts"])
 
 
 def test_quota_stops_tauric_only():
@@ -156,7 +158,9 @@ def test_quota_stops_tauric_only():
     assert "tauric: quota" in res["notes"]
     verdicts = {v["name"]: v for v in res["verdicts"]}
     assert verdicts["Alpaca bars"]["pass"] is True
-    assert res["per_symbol"]["C"]["alpaca_vs_fmp"]["n"] == 5
+    assert verdicts["Tauric bars"]["pass"] is None
+    assert all(v["pass"] is not True for v in res["verdicts"] if v["name"] == "Tauric bars")
+    assert res["per_symbol"]["C"]["alpaca_vs_fmp"]["n"] == 25
 
 
 def test_no_adjclose_not_comparable():
@@ -164,7 +168,7 @@ def test_no_adjclose_not_comparable():
     src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=FakeFmp(b, adj=False))
     res = run_e1(src, ["AAA"], CFG, b)
     assert res["metrics"]["tauric_vs_fmp_adj"] == "not comparable (no FMP adjClose)"
-    assert res["metrics"]["alpaca_vs_fmp"]["close"]["n"] == 5
+    assert res["metrics"]["alpaca_vs_fmp"]["close"]["n"] == 25
 
 
 def test_every_metric_explained():
@@ -194,3 +198,44 @@ def test_sp500_constituents_and_health_care():
     assert rows_[1] == {"symbol": "BRK-B", "name": "Berkshire", "sector": "Financials"}
     assert seen["url"].endswith("/s-and-p-500-companies/main/data/constituents.csv")
     assert e1_prices.universe_health_care(fake_get) == ["LH", "JNJ", "SPY"]
+
+
+class PartialAlpaca(FakeAlpaca):
+    def daily_bars(self, symbols, days):
+        out = super().daily_bars(symbols, days)
+        return {s: r for s, r in out.items() if s in ("A", "B")}
+
+
+def test_symbols_without_alpaca_bars_downgrade_verdict():
+    b = CallBudget(50)
+    src = Sources(tauric=FakeTauric(b), alpaca=PartialAlpaca(b), fmp=FakeFmp(b))
+    res = run_e1(src, ["A", "B", "C", "D", "E"], CFG, b)
+    verdicts = {v["name"]: v for v in res["verdicts"]}
+    assert verdicts["Alpaca bars"]["pass"] is None
+    assert "incomplete coverage: 2 of 5" in verdicts["Alpaca bars"]["reason"]
+    assert "alpaca: no bars for C" in res["notes"]
+    assert "C (alpaca: no bars)" in res["not_checked"]
+    assert verdicts["Tauric bars"]["pass"] is True
+
+
+def test_tauric_non_stop_error_downgrades_verdict():
+    b = CallBudget(50)
+    err = e1_prices.TauricError("not_found", "no such symbol")
+    src = Sources(tauric=FakeTauric(b, error=err), alpaca=FakeAlpaca(b), fmp=FakeFmp(b))
+    res = run_e1(src, ["A", "B"], CFG, b)
+    verdicts = {v["name"]: v for v in res["verdicts"]}
+    assert verdicts["Tauric bars"]["pass"] is None
+
+
+def test_too_few_sessions_is_not_a_pass():
+    b = CallBudget(50)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=FakeFmp(b))
+    short = DATES[:10]
+    src.alpaca.daily_bars = lambda syms, days: {s: rows(adj=False, dates=short) for s in syms}
+    src.fmp.get_historical_prices = lambda sym, days, purpose="returns": {
+        "historical": rows(dates=short)
+    }
+    res = run_e1(src, ["A"], CFG, b)
+    verdicts = {v["name"]: v for v in res["verdicts"]}
+    assert verdicts["Alpaca bars"]["pass"] is None
+    assert "too little data" in verdicts["Alpaca bars"]["reason"]
