@@ -1,0 +1,64 @@
+version: 1
+budget: {max_calls: 600}
+e1:
+  days: 252
+  thresholds:
+    median_abs_bp: 2.0
+    share_over_10bp: 0.005
+    volume_tolerance: 0.05
+    volume_share_within: 0.95
+    missing_share: 0.002
+e2:
+  stale_after_seconds: 900
+  symbols: [AAPL, MSFT, NVDA, AMZN, GOOGL, META, JPM, XOM, UNH, LH, JNJ, PG, KO, V, MA, HD, LLY, AVGO, COST, SPY]
+e4:
+  analyst_sample: 100
+  seed: 20261204
+  thresholds: {earnings_correct: 0.98, targets_present: 0.95}
+  tbill_queries: ["3-month treasury bill", "3 month t-bill secondary market rate"]
+e5:
+  limit: 8
+  judge_sample_share: 0.10
+  seed: 20261204
+  threshold_precision: 0.9
+  tickers:            # ticker: [aliases]; the cleaned Tauric profile name is always added
+    LH: [Labcorp]
+    A: [Agilent]
+    F: [Ford]
+    T: [AT&T]
+    C: [Citigroup, Citi]
+    "ON": [onsemi, ON Semiconductor]
+    ALL: [Allstate]
+    KEY: [KeyCorp]
+    LOW: ["Lowe's", Lowes]
+    IT: [Gartner]
+    AAPL: [Apple]
+    MSFT: [Microsoft]
+    NVDA: [Nvidia]
+    AMZN: [Amazon]
+    GOOGL: [Alphabet, Google]
+    META: [Meta Platforms, Facebook]
+    JPM: [JPMorgan, JPMorgan Chase]
+    XOM: [Exxon Mobil, Exxon]
+    UNH: [UnitedHealth]
+    JNJ: [Johnson & Johnson]
+    PG: [Procter & Gamble]
+    KO: [Coca-Cola]
+    V: [Visa]
+    HD: [Home Depot]
+    LLY: [Eli Lilly, Lilly]
+    COST: [Costco]
+    CVX: [Chevron]
+    PFE: [Pfizer]
+    CAT: [Caterpillar]
+    BA: [Boeing]
+    DIS: [Disney, Walt Disney]
+    NKE: [Nike]
+    INTC: [Intel]
+    CSCO: [Cisco]
+    ORCL: [Oracle]
+    MCD: [McDonald's, McDonalds]
+    WMT: [Walmart]
+    HON: [Honeywell]
+    UPS: [United Parcel Service, UPS]
+    LIN: [Linde]
