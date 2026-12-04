@@ -109,15 +109,8 @@ def test_parity_with_tradingagents_lh():
         want = crossing_kinds[kind]
         assert got["since"] == want["since"], kind
         assert got["side"] == want["side"], kind
-        want_events = [
-            (
-                e["date"],
-                "above" if any(w in e["event"] for w in ("above", "outside above")) else "below",
-            )
-            for e in want["events"]
-        ]
         # event wording differs per kind; compare dates and recompute direction from the sides
-        assert [e[0] for e in got["events"]] == [e[0] for e in want_events], kind
+        assert [e[0] for e in got["events"]] == [e["date"] for e in want["events"]], kind
         assert [e[1] for e in got["events"]] == [e[1] for e in _directions(kind, want)], kind
 
 
@@ -216,3 +209,28 @@ def test_facts_basic():
     assert math.isclose(f["slope"], 0.5)
     assert ind.facts(dates, [None, None, None, 5.0], "a")["slope"] is None
     assert ind.facts(dates, [None] * 4, "a") is None
+
+
+def test_none_inputs_raise_value_error():
+    import pytest
+
+    c = [1.0, 2.0, None, 4.0, 5.0, 6.0]
+    h = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+    lo = [0.5, 1.0, None, 3.0, 4.0, 5.0]
+    ok = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    for fn in (
+        lambda: ind.sma(c, 3),
+        lambda: ind.ema(c, 3),
+        lambda: ind.rsi(c, 3),
+        lambda: ind.macd(c, 2, 3, 2),
+        lambda: ind.bollinger(c, 3),
+        lambda: ind.roc(c, 2),
+        lambda: ind.stochastic(h, ok, c, 3, 2),
+    ):
+        with pytest.raises(ValueError, match="index 2"):
+            fn()
+    for name, fn in (("atr", ind.atr), ("adx", ind.adx)):
+        with pytest.raises(ValueError, match=name + ".*low.*index 2"):
+            fn(h, lo, ok, 2)
+    with pytest.raises(ValueError, match="stochastic.*high.*index 0"):
+        ind.stochastic([None] + h[1:], ok, ok, 3, 2)
