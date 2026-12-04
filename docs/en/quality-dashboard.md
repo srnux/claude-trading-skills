@@ -19,7 +19,7 @@ Snapshot as of: `2026-10-17T07:11:43Z`
 
 | Total | production | beta | Knowledge-only | Executable | With tests | Without tests |
 |---:|---:|---:|---:|---:|---:|---:|
-| 79 | 62 | 17 | 3 | 76 | 76 | 0 |
+| 80 | 62 | 18 | 3 | 77 | 77 | 0 |
 
 ## Test coverage
 
@@ -35,11 +35,11 @@ Snapshot as of: `2026-10-17T07:11:43Z`
 
 | Provider | Count |
 |---|---:|
-| FMP | 29 |
+| FMP | 30 |
 | FINVIZ | 4 |
-| ALPACA | 2 |
-| other external provider | 13 |
-| offline (no external data source) | 35 |
+| ALPACA | 3 |
+| other external provider | 14 |
+| offline (no external data source) | 34 |
 
 ## Beta pipeline
 
@@ -60,6 +60,7 @@ Snapshot as of: `2026-10-17T07:11:43Z`
 | `stockbee-exhaustion-hammer-screener` | not yet measured |
 | `stockbee-momentum-burst-screener` | not yet measured |
 | `stockbee-setup-fluency-trainer` | not yet measured |
+| `swing-candidate-metrics` | not yet measured |
 | `trade-performance-coach` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
 
@@ -133,6 +134,7 @@ Snapshot as of: `2026-10-17T07:11:43Z`
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | beta | yes | yes | 99.7% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | beta | yes | yes | 100.0% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | production | yes | yes | 95.9% |
+| **Swing Candidate Metrics** (`swing-candidate-metrics`) | beta | yes | yes | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | production | yes | yes | 90.9% |
 | **Theme Detector** (`theme-detector`) | production | yes | yes | 86.4% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | production | yes | yes | 73.6% |
