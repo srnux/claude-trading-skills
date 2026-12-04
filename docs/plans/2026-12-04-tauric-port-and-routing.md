@@ -280,7 +280,7 @@ Port these exactly, following the TradingAgents formulas listed in the survey:
 
 - [ ] **Step 1: Capture the parity fixture.** No MCP session is needed.
   - Dump 1 year of LH and SPY bars, oldest first, as `{"dates","highs","lows","closes"}`, using `TauricData.daily_bars` from Task 1. Save them as `scripts/tests/fixtures/tradingagents/{LH,SPY}_1y.json`.
-  - Build TradingAgents once: `npm ci && npm run build` in `C:\Users\LukaEngels\private\TradingAgents`.
+  - Build TradingAgents once: `npm ci && npm run build` in a local TradingAgents checkout.
   - Run the reference script from the handout's appendix A. It calls TradingAgents' compiled `riskOf`, `relativeOf`, `correlate` and `indicatorsOf`:
     `node tradingagents_oracle.mjs <TradingAgents repo> LH_1y.json SPY_1y.json 2026-10-01 LH_expected.json`
   - Commit the bars and the expected JSON. These are the parity fixtures for Tasks 5 and 6.

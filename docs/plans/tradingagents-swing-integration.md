@@ -162,7 +162,7 @@ The handout gives the context and decisions; the plan gives the tasks, interface
 
   Unit tests need none of them.
 - **Python:** 3.11, set up with `uv sync --extra dev`. Node is needed only for appendix A.
-- **TradingAgents built once**, for the reference outputs: `npm ci && npm run build` in `C:\Users\LukaEngels\private\TradingAgents`. This produces `dist/compute/*.js`.
+- **TradingAgents built once**, for the reference outputs: `npm ci && npm run build` in a local TradingAgents checkout. This produces `dist/compute/*.js`.
 - **Branch:** work on a feature branch, e.g. `feat/tauric-port`, never on `main`.
 - **Commits:** follow the repo's conventional-commit style.
 - **Privacy:**
