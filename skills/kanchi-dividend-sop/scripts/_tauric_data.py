@@ -319,8 +319,9 @@ class TauricData:
         ``complete``. A bar with a null close is dropped and counted as missing.
         """
         end = datetime.now(timezone.utc).date()
-        span = int(math.ceil(days * 365 / 252)) + 10  # calendar days for `days` sessions
-        floor = end - timedelta(days=span - 1)
+        span = int(math.ceil(days * 365 / 252))  # calendar days for `days` sessions
+        core_floor = end - timedelta(days=span - 1)
+        floor = core_floor - timedelta(days=10)  # slack for holidays; asked, but never walked to
         by_date: dict[str, dict] = {}
         provisional: set[str] = set()
         missing: set[str] = set()
@@ -371,8 +372,13 @@ class TauricData:
                 }
                 if _bar_is_unsettled(bar):
                     provisional.add(day)
-            nxt = coverage.get("continue_end")
-            if not nxt or str(nxt) < floor.isoformat() or str(nxt) >= window_end.isoformat():
+            # The source's history starts inside this window: an older one would be empty.
+            since = coverage.get("history_from")
+            if since and str(since) >= window_start.isoformat():
+                break
+            # Walk every computed window: continue_end is null once a window reaches its own start.
+            nxt = coverage.get("continue_end") or (window_start - timedelta(days=1)).isoformat()
+            if str(nxt) < core_floor.isoformat() or str(nxt) >= window_end.isoformat():
                 break
             window_end = date.fromisoformat(str(nxt)[:10])
         if not by_date:
@@ -481,7 +487,7 @@ class TauricData:
 
     def institutional_holders(self, symbol: str) -> dict | None:
         return self._get_or_none(
-            f"/v1/securities/{self._sym(symbol)}/institutional-holders", {"limit": 50}
+            f"/v1/securities/{self._sym(symbol)}/institutional-holders", {"limit": 25}
         )
 
     def series_search(self, q: str) -> list[dict]:
