@@ -24,6 +24,8 @@ from _tauric_data import TauricError  # noqa: E402
 
 ALPACA_BATCH = 50
 STOP_KINDS = {"quota", "rate_limited", "not_configured"}
+MIN_SYMBOLS = 1
+MIN_SESSIONS = 20
 NO_ADJ = "not comparable (no FMP adjClose)"
 
 EXPLANATIONS = {
@@ -170,9 +172,20 @@ def _aggregate(parts: list[dict], thresholds: dict) -> dict | None:
     }
 
 
-def _verdict(name, agg, missing_share, thresholds, decides, absent_reason):
+def _verdict(name, agg, missing_share, thresholds, decides, absent_reason, covered, total):
+    """Pass or fail only on full coverage and enough data; anything less is 'not checked'."""
     if agg is None or agg["close"]["n"] == 0:
         return {"name": name, "pass": None, "reason": absent_reason, "decides": decides}
+    reason = None
+    if covered < total:
+        reason = f"incomplete coverage: {covered} of {total} symbols compared"
+    elif covered < MIN_SYMBOLS or agg["close"]["n"] < MIN_SESSIONS:
+        reason = (
+            f"too little data: {covered} symbols, {agg['close']['n']} sessions "
+            f"(need {MIN_SYMBOLS}+ symbols and {MIN_SESSIONS}+ sessions)"
+        )
+    if reason:
+        return {"name": name, "pass": None, "reason": reason, "decides": decides}
     ok = bool(
         agg["close"]["pass_median"]
         and agg["close"]["pass_tail"]
@@ -202,6 +215,11 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
     provisional_excluded = 0
     not_checked: list[str] = []
     exhausted = False
+    processed: set[str] = set()
+    failed: set[str] = set()
+    t_covered: set[str] = set()
+    a_covered: set[str] = set()
+    alpaca_failed = False
 
     alpaca_rows: dict[str, list[dict]] = {}
     if alpaca is not None and fmp is not None:
@@ -213,9 +231,9 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
         except Exception as exc:  # noqa: BLE001 - one source failing must not stop the eval
             notes.append(f"alpaca: error {type(exc).__name__}")
             alpaca = None
+            alpaca_failed = True
 
     tauric_live = tauric is not None
-    done = 0
     for sym in symbols:
         if exhausted:
             break
@@ -239,8 +257,9 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
         except Exception as exc:  # noqa: BLE001
             notes.append(f"fmp: error {type(exc).__name__} on {sym}")
             not_checked.append(f"{sym} (FMP call failed)")
+            failed.add(sym)
             continue
-        done += 1
+        processed.add(sym)
         if t_data:
             prov = set(t_data.get("provisional_dates") or [])
             t_rows = [r for r in t_data.get("rows") or [] if r["date"] not in prov]
@@ -252,15 +271,27 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             else:
                 cmp = _compare(t_rows, f_adj_basis, "adjClose", th)
                 t_parts.append(cmp)
+                if cmp["n"]:
+                    t_covered.add(sym)
                 per_symbol[sym]["tauric_vs_fmp_adj"] = _symbol_detail(cmp, th)
-        if sym in alpaca_rows:
+        elif tauric_live:
+            notes.append(f"tauric: no bars for {sym}")
+            not_checked.append(f"{sym} (tauric: no bars)")
+        if alpaca_rows.get(sym):
             cmp = _compare(alpaca_rows[sym], f_rows, "close", th)
             a_parts.append(cmp)
+            if cmp["n"]:
+                a_covered.add(sym)
             per_symbol[sym]["alpaca_vs_fmp"] = _symbol_detail(cmp, th)
+        elif alpaca is not None:
+            notes.append(f"alpaca: no bars for {sym}")
+            not_checked.append(f"{sym} (alpaca: no bars)")
 
     if exhausted:
         notes.append("budget: call budget reached")
-        not_checked += [f"{s} (budget exhausted)" for s in symbols[done:]]
+        not_checked += [
+            f"{s} (budget exhausted)" for s in symbols if s not in processed and s not in failed
+        ]
     elif fmp is None:
         not_checked += [f"{s} (no FMP reference)" for s in symbols]
     for name in not_configured:
@@ -295,7 +326,11 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
         t_reason = NO_ADJ
     else:
         t_reason = "no comparable data"
-    a_reason = "not configured" if alpaca is None else "no comparable data"
+    a_reason = "no comparable data"
+    if alpaca_failed:
+        a_reason = "alpaca call failed (see notes)"
+    elif alpaca is None:
+        a_reason = "not configured"
     if fmp is None:
         t_reason = a_reason = "no FMP reference (not configured)"
     verdicts = [
@@ -306,6 +341,8 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             th,
             "Tauric keeps first place in bars_returns / stays in bars_levels",
             t_reason,
+            len(t_covered),
+            len(symbols),
         ),
         _verdict(
             "Alpaca bars",
@@ -314,6 +351,8 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             th,
             "Alpaca keeps first place in bars_levels",
             a_reason,
+            len(a_covered),
+            len(symbols),
         ),
     ]
     return {
