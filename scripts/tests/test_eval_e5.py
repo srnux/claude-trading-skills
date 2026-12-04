@@ -171,3 +171,60 @@ def test_judge_sheet_seeded_share():
     assert len(rows) == 64
     assert "relevant = the article is about this company, not just a word match" in a
     assert judge_sheet(results, 0.10, 4) != a
+
+
+def test_citi_not_citizens():
+    assert is_relevant(art("Citizens Financial rallies"), ["Citi"]) is False
+
+
+def test_ford_not_bradford():
+    assert is_relevant(art("Bradford Exchange"), ["Ford"]) is False
+
+
+def test_real_config_collision_aliases_reject_common_words():
+    import yaml
+
+    cfg = yaml.safe_load(
+        (Path(__file__).resolve().parents[2] / "config/evals/data-source-evals.yaml").read_text(
+            encoding="utf-8"
+        )
+    )["e5"]["tickers"]
+    for sym, title in [
+        ("ON", "Stocks move on Fed news"),
+        ("ALL", "All eyes on CPI"),
+        ("KEY", "Key levels to watch"),
+    ]:
+        assert is_relevant(art(title), cfg[sym]) is False, sym
+
+
+def test_ticker_only_title_not_relevant():
+    assert is_relevant(art("F shares jump"), ["Ford"]) is False
+
+
+def test_slug_percent_decoded():
+    assert is_relevant(art("x", "https://a.com/news/at%26t-earnings"), ["AT&T"]) is True
+
+
+def test_curly_apostrophe():
+    assert is_relevant(art("Lowe\u2019s beats"), ["Lowe's"]) is True
+    assert is_relevant(art("x", "https://a.com/lowe\u2019s-q3"), ["Lowe's"]) is True
+    assert is_relevant(art("x", "https://a.com/lowe's-q3"), ["Lowe's"]) is True
+
+
+def test_slug_dot_separates_words():
+    assert is_relevant(art("x", "https://a.com/2026/ford.html"), ["Ford"]) is True
+
+
+def test_judge_sheet_newline_in_title_single_row():
+    results = {
+        "T0": {
+            "arms": {
+                "name": {"articles": [{"title": "a\nb\r\nc", "url": "u", "relevant": True}]},
+                "symbol": {"articles": []},
+            }
+        }
+    }
+    sheet = judge_sheet(results, 1.0, 1)
+    rows = [ln for ln in sheet.splitlines() if ln.startswith("| T0")]
+    assert len(rows) == 1
+    assert "a b c" in rows[0]
