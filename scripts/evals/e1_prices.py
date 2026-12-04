@@ -24,7 +24,8 @@ from _tauric_data import TauricError  # noqa: E402
 
 ALPACA_BATCH = 50
 STOP_KINDS = {"quota", "rate_limited", "not_configured"}
-MIN_SYMBOLS = 1
+MIN_SYMBOLS = 10  # default; config e1.min_symbols overrides
+EDGE_SLACK = 5  # sessions at either window edge that may be missing without counting
 MIN_SESSIONS = 20
 NO_ADJ = "not comparable (no FMP adjClose)"
 
@@ -121,20 +122,44 @@ def _fmp_rows(data) -> list[dict]:
     return list(data or [])
 
 
-def _trim_to_common_window(a: list[dict], b: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Cut both to the dates both sources span, so window edges are not counted as missing."""
+def _excuse_edges(a: list[dict], b: list[dict]) -> list[dict]:
+    """Reference rows (b) minus at most EDGE_SLACK sessions beyond each end of source rows (a).
+
+    The compared source may start a little later or end a little earlier than the reference;
+    that much is excused. Everything else the source lacks counts as missing, so a source that
+    returns 30 of 252 days shows the gap instead of being trimmed to its own window.
+    """
     if not a or not b:
-        return a, b
-    lo = max(min(r["date"] for r in a), min(r["date"] for r in b))
-    hi = min(max(r["date"] for r in a), max(r["date"] for r in b))
-    return (
-        [r for r in a if lo <= r["date"] <= hi],
-        [r for r in b if lo <= r["date"] <= hi],
-    )
+        return b
+    lo, hi = min(r["date"] for r in a), max(r["date"] for r in a)
+    dates = sorted(r["date"] for r in b)
+    older = dates[: sum(1 for d in dates if d < lo)][-EDGE_SLACK:]
+    newer = [d for d in dates if d > hi][:EDGE_SLACK]
+    excused = set(older) | set(newer)
+    return [r for r in b if r["date"] not in excused]
+
+
+def _is_fmp_reference(raw, rows: list[dict], route_source) -> bool:
+    """True only when the answer is stamped as FMP's own and no other route served it.
+
+    The vendored client stamps every "returns" answer and its rows with the source that served
+    it (``dataSource``); an answer from Tauric, Alpaca or yfinance must never serve as the FMP
+    reference. An unstamped answer cannot be verified, so it does not qualify either.
+    """
+    if route_source not in (None, "fmp", "cache"):
+        return False
+    if isinstance(raw, dict) and raw.get("dataSource") != "fmp":
+        return False
+    return all(r.get("dataSource") == "fmp" for r in rows)
+
+
+def _long_enough(cmp: dict, thresholds: dict) -> bool:
+    """Compared rows must cover the FMP rows (less the edge slack) to within missing_share."""
+    return cmp["n"] > 0 and cmp["n"] >= (1 - thresholds["missing_share"]) * cmp["expected"]
 
 
 def _compare(a: list[dict], b: list[dict], close_field_b: str, thresholds: dict) -> dict:
-    a, b = _trim_to_common_window(a, b)
+    b = _excuse_edges(a, b)
     closes = align(a, b, "close") if close_field_b == "close" else _align_close(a, b, close_field_b)
     vols = align(a, b, "volume")
     return {
@@ -172,17 +197,26 @@ def _aggregate(parts: list[dict], thresholds: dict) -> dict | None:
     }
 
 
-def _verdict(name, agg, missing_share, thresholds, decides, absent_reason, covered, total):
+def _verdict(
+    name, agg, missing_share, thresholds, decides, absent_reason, covered, total, min_symbols
+):
     """Pass or fail only on full coverage and enough data; anything less is 'not checked'."""
+    if total < min_symbols:
+        return {
+            "name": name,
+            "pass": None,
+            "reason": f"smoke run: fewer than {min_symbols} symbols",
+            "decides": decides,
+        }
     if agg is None or agg["close"]["n"] == 0:
         return {"name": name, "pass": None, "reason": absent_reason, "decides": decides}
     reason = None
     if covered < total:
         reason = f"incomplete coverage: {covered} of {total} symbols compared"
-    elif covered < MIN_SYMBOLS or agg["close"]["n"] < MIN_SESSIONS:
+    elif covered < min_symbols or agg["close"]["n"] < MIN_SESSIONS:
         reason = (
             f"too little data: {covered} symbols, {agg['close']['n']} sessions "
-            f"(need {MIN_SYMBOLS}+ symbols and {MIN_SESSIONS}+ sessions)"
+            f"(need {min_symbols}+ symbols and {MIN_SESSIONS}+ sessions)"
         )
     if reason:
         return {"name": name, "pass": None, "reason": reason, "decides": decides}
@@ -205,6 +239,7 @@ def _verdict(name, agg, missing_share, thresholds, decides, absent_reason, cover
 def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) -> dict:
     th = cfg["thresholds"]
     days = cfg["days"]
+    min_symbols = cfg.get("min_symbols", MIN_SYMBOLS)
     notes = list(sources.notes)
     tauric, alpaca, fmp = sources.tauric, sources.alpaca, sources.fmp
     not_configured = [n for n, s in (("tauric", tauric), ("alpaca", alpaca), ("fmp", fmp)) if not s]
@@ -250,13 +285,20 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
                         notes.append(f"tauric: {exc.kind}")
                     else:
                         notes.append(f"tauric: {exc.kind} on {sym}")
-            f_rows = _fmp_rows(fmp.get_historical_prices(sym, days, purpose="returns"))
+            f_raw = fmp.get_historical_prices(sym, days, purpose="returns")
+            f_rows = _fmp_rows(f_raw)
+            f_route = getattr(fmp, "last_route_source", None)
         except BudgetExhausted:
             exhausted = True
             break
         except Exception as exc:  # noqa: BLE001
             notes.append(f"fmp: error {type(exc).__name__} on {sym}")
             not_checked.append(f"{sym} (FMP call failed)")
+            failed.add(sym)
+            continue
+        if not _is_fmp_reference(f_raw, f_rows, f_route):
+            notes.append(f"fmp: reference for {sym} was not served by FMP")
+            not_checked.append(f"{sym} (FMP reference not from FMP)")
             failed.add(sym)
             continue
         processed.add(sym)
@@ -271,8 +313,10 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             else:
                 cmp = _compare(t_rows, f_adj_basis, "adjClose", th)
                 t_parts.append(cmp)
-                if cmp["n"]:
+                if _long_enough(cmp, th):
                     t_covered.add(sym)
+                else:
+                    not_checked.append(f"{sym} (tauric: short history)")
                 per_symbol[sym]["tauric_vs_fmp_adj"] = _symbol_detail(cmp, th)
         elif tauric_live:
             notes.append(f"tauric: no bars for {sym}")
@@ -280,8 +324,10 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
         if alpaca_rows.get(sym):
             cmp = _compare(alpaca_rows[sym], f_rows, "close", th)
             a_parts.append(cmp)
-            if cmp["n"]:
+            if _long_enough(cmp, th):
                 a_covered.add(sym)
+            else:
+                not_checked.append(f"{sym} (alpaca: short history)")
             per_symbol[sym]["alpaca_vs_fmp"] = _symbol_detail(cmp, th)
         elif alpaca is not None:
             notes.append(f"alpaca: no bars for {sym}")
@@ -343,6 +389,7 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             t_reason,
             len(t_covered),
             len(symbols),
+            min_symbols,
         ),
         _verdict(
             "Alpaca bars",
@@ -353,6 +400,7 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             a_reason,
             len(a_covered),
             len(symbols),
+            min_symbols,
         ),
     ]
     return {
