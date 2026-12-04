@@ -19,7 +19,7 @@
       "returns_price_basis": "split_dividend_adjusted"
     },
     "earnings_in_hold": false,
-    "es95": -3.7,
+    "es95": 3.7,
     "last_close": 50.1,
     "last_close_eur": 46.39,
     "max_drawdown": {
@@ -37,7 +37,7 @@
     "rs_vs_spy_6m": 11.2,
     "sigma_hold_pct": 6.95,
     "target_headroom_pct": 11.78,
-    "var95": -2.6,
+    "var95": 2.6,
     "vol_1y": 28.5,
     "vol_20d": 24.1
   },
