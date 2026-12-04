@@ -297,7 +297,7 @@ def relative_of(
     rf = risk_free_pct / 100 / per_year
     alpha = (ma - rf - beta * (mb - rf)) * per_year
     active = [x - y for x, y in zip(ra, rb)]
-    te = _deviation(active) * math.sqrt(per_year)
+    track_err = _deviation(active) * math.sqrt(per_year)
     notes = []
     if risk_free_pct == 0:
         notes.append(
@@ -313,8 +313,8 @@ def relative_of(
         "corr": _round(corr, 4),
         "r2": _round(corr**2, 4),
         "alpha": _round(alpha * 100),
-        "tracking_error": _round(te * 100),
-        "info_ratio": _round(_mean(active) * per_year / te, 3) if te > 0 else None,
+        "tracking_error": _round(track_err * 100),
+        "info_ratio": _round(_mean(active) * per_year / track_err, 3) if track_err > 0 else None,
         "notes": notes,
     }
 
