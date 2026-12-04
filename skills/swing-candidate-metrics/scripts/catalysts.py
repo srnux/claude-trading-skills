@@ -19,6 +19,7 @@ import re
 from datetime import date, timedelta
 
 NEWS_LIMIT = 10
+MAX_SEARCHES = 12
 _LEGAL_SUFFIXES = frozenset(
     {
         "inc",
@@ -101,6 +102,22 @@ def _moves(bars, lookback: int, min_move_pct: float) -> list:
     return out
 
 
+def _next_session(session: date) -> date:
+    """The next weekday after ``session`` (holidays are not modelled)."""
+    nxt = session + timedelta(days=1)
+    while nxt.weekday() >= 5:
+        nxt += timedelta(days=1)
+    return nxt
+
+
+def _stop_reason(notes):
+    for note in notes:
+        for kind in ("not_configured", "rate_limited", "quota"):
+            if note.endswith(": " + kind):
+                return kind
+    return None
+
+
 def _day(value):
     try:
         return date.fromisoformat(str(value)[:10])
@@ -140,21 +157,38 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
     Returns:
         ``[{"date", "move_pct", "status": "found"|"none", "headline", "publisher",
         "published_at", "after_move", "unreliable", "note", "searches": [...]}]``. The window
-        is the move's session and the day after; an article published later is flagged
-        ``after_move``.
+        is the move's session through the next trading session (weekdays; a Friday move
+        searches through Monday); an article published after that date is flagged
+        ``after_move``. At most 12 moves are searched per ticker (the largest by absolute
+        move, most recent first on ties); the rest are listed as not searched. Searching
+        stops after the first answer whose route notes show not_configured, rate_limited or
+        quota, and the remaining moves are listed as not searched.
     """
     moves = _moves(bars, lookback, min_move_pct)
     if not moves or router is None:
         return []
     name, name_source, name_note = resolve_company_name(ticker, company_name, router)
     query = name if name_source == "ticker" else clean_company_name(name)
+    ranked = sorted(range(len(moves)), key=lambda i: (-abs(moves[i][1]), -i))
+    allowed = set(ranked[:MAX_SEARCHES])
+    stop = None  # route-note kind that ended the searching
     results = []
-    for day, pct in moves:
+    for idx, (day, pct) in enumerate(moves):
         session = _day(day)
         if session is None:
             continue
-        since, until = day, (session + timedelta(days=1)).isoformat()
-        articles, searched, source, notes = _search(router, query, since, until)
+        end = _next_session(session)
+        since, until = day, end.isoformat()
+        skip = None
+        if idx not in allowed:
+            skip = f"not searched (cap of {MAX_SEARCHES} per ticker)"
+        elif stop:
+            skip = f"not searched ({stop} on an earlier search)"
+        if skip:
+            articles, searched, source, notes = [], False, None, [skip]
+        else:
+            articles, searched, source, notes = _search(router, query, since, until)
+            stop = _stop_reason(notes)
         search = {
             "query": query,
             "since": since,
@@ -179,7 +213,7 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
         pick = None
         for item in articles:
             published = _day(_article(item).get("published_at"))
-            late = published is not None and published > session + timedelta(days=1)
+            late = published is not None and published > end
             if pick is None or (pick[1] and not late):
                 pick = (item, late)
         if pick is not None:
@@ -193,6 +227,8 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
             )
             if pick[1]:
                 entry["note"] = "only articles published after the move were found"
+        elif skip:
+            entry["note"] = skip
         elif not searched:
             entry["note"] = _NOT_SEARCHED_NOTE
         if name_note:
