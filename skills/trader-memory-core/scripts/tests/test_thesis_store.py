@@ -1817,6 +1817,44 @@ def test_cli_main_existing_subcommands_regression(tmp_path: Path):
     assert thesis_store.main(["--state-dir", sd]) == 1
 
 
+def test_cli_main_link_report_appends_linked_report(tmp_path: Path, capsys):
+    """link-report exposes link_report() so /swing can attach its --deep report."""
+    tid, _ = _register_and_get(tmp_path)
+    sd = str(tmp_path)
+
+    rc = thesis_store.main(
+        [
+            "--state-dir",
+            sd,
+            "link-report",
+            tid,
+            "--skill",
+            "swing-deep",
+            "--file",
+            "reports/swing_deep_2026-06-29_120000.md",
+            "--date",
+            "2026-06-29",
+        ]
+    )
+
+    assert rc == 0
+    assert f"Linked reports/swing_deep_2026-06-29_120000.md to {tid}" in capsys.readouterr().out
+    linked = thesis_store.get(tmp_path, tid)["linked_reports"]
+    assert linked == [
+        {
+            "skill": "swing-deep",
+            "file": "reports/swing_deep_2026-06-29_120000.md",
+            "date": "2026-06-29",
+        }
+    ]
+
+
+def test_cli_main_link_report_requires_skill_and_file(tmp_path: Path):
+    tid, _ = _register_and_get(tmp_path)
+    with pytest.raises(SystemExit):
+        thesis_store.main(["--state-dir", str(tmp_path), "link-report", tid, "--skill", "x"])
+
+
 def test_transition_event_date_backdates_history(tmp_path: Path):
     """transition(event_date=...) stamps status_history.at, not now."""
     tid, _ = _register_and_get(tmp_path, _source_date="2026-03-01")
