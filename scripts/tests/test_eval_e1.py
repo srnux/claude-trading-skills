@@ -323,3 +323,31 @@ def test_config_sets_e1_min_symbols_to_10():
     from scripts.evals._sources import load_config
 
     assert load_config()["e1"]["min_symbols"] == 10
+
+
+def _run_with_tauric_dates(dates):
+    b = CallBudget(50)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=LongFmp(b))
+    src.tauric.daily_bars = lambda sym, days: {
+        "rows": rows(adj=False, dates=dates),
+        "provisional_dates": [],
+    }
+    src.alpaca.daily_bars = lambda syms, days: {s: rows(adj=False, dates=LONG) for s in syms}
+    res = run_e1(src, ["A"], _long_cfg(), b)
+    return res, {v["name"]: v for v in res["verdicts"]}
+
+
+def test_one_missing_day_stays_compared_and_is_counted():
+    dates = [d for i, d in enumerate(LONG) if i != 100]
+    res, verdicts = _run_with_tauric_dates(dates)
+    assert res["per_symbol"]["A"]["tauric_vs_fmp_adj"]["missing"] == 1
+    assert not any("short history" in n for n in res["not_checked"])
+    assert verdicts["Tauric bars"]["pass"] is False  # 1/252 is over missing_share 0.002
+
+
+def test_twelve_missing_days_compared_but_fails_on_missing_share():
+    dates = [d for i, d in enumerate(LONG) if not 50 <= i < 62]
+    res, verdicts = _run_with_tauric_dates(dates)
+    assert res["per_symbol"]["A"]["tauric_vs_fmp_adj"]["missing"] == 12
+    assert not any("short history" in n for n in res["not_checked"])
+    assert verdicts["Tauric bars"]["pass"] is False

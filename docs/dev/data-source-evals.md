@@ -34,8 +34,9 @@ it as a safety stop, not as an exact bill.
 - Calls: roughly a few per symbol, so a few hundred.
 - Decides: whether Tauric may be the first source for daily bars used for returns.
 - Rules that keep it honest: every FMP day the other source lacks counts as missing (only 5
-  sessions at either window edge are excused); a symbol whose compared days fall short of the FMP
-  days by more than the missing-share limit is NOT CHECKED ("short history"); an FMP reference
+  sessions at either window edge are excused); a symbol whose compared days are under 90% of the FMP
+  days is NOT CHECKED ("short history"); smaller gaps stay compared and fail the verdict through
+  the missing-share limit (0.2%); an FMP reference
   not stamped `dataSource: "fmp"` by the client is NOT CHECKED ("FMP reference not from FMP");
   fewer than `e1.min_symbols` (10) symbols is a smoke run with every verdict NOT CHECKED.
 - Rerun: after a provider change, or about quarterly.
