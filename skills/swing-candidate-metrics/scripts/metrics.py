@@ -198,6 +198,8 @@ class MarketData:
             }
         )
         self._analyst = Router({"tauric": self._tauric_analyst, "fmp": self._fmp_analyst})
+        self._news = Router({"tauric": self._tauric_news})
+        self._profile = Router({"tauric": self._tauric_profile, "fmp": self._fmp_profile})
 
     # bars
 
@@ -273,6 +275,37 @@ class MarketData:
 
     def company_name(self, symbol: str):
         return self.names.get(symbol)
+
+    # news and profile (the catalyst check searches news by company name)
+
+    def fetch(self, capability: str, *args, **kw):
+        """Route ``news`` (query, since=, until=, limit=) or ``profile`` (symbol -> name)."""
+        if capability == "news":
+            return self._news.fetch("news", *args, **kw)
+        if capability == "profile":
+            return self._profile.fetch("profile", *args, **kw)
+        raise ValueError(f"unsupported capability {capability!r}")
+
+    def _tauric_news(self, query: str, **kw):
+        if self.tauric is None:
+            raise _Skip("not_configured")
+        return self.tauric.news_search(query, **kw)
+
+    def _tauric_profile(self, symbol: str):
+        if self.tauric is None:
+            raise _Skip("not_configured")
+        answer = self.tauric.profile(symbol)
+        self._remember_name(symbol, answer)
+        return _catalysts._name_of(answer)
+
+    def _fmp_profile(self, symbol: str):
+        if not self.fmp_enabled:
+            raise _Skip("not_configured")
+        rows = self.client._rate_limited_get(
+            f"{FMP_STABLE}/profile", {"symbol": symbol}, quiet=True
+        )
+        row = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+        return _catalysts._name_of(row)
 
     # earnings_next
 
