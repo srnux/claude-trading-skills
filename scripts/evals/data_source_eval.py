@@ -52,6 +52,75 @@ def _run_e1(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_e4(args: argparse.Namespace) -> int:
+    from scripts.evals import e4_coverage
+    from scripts.evals._report import write_report
+    from scripts.evals._sources import CallBudget, build_sources, load_config, sp500_constituents
+
+    config = load_config()
+    cfg = dict(config["e4"])
+    sample = args.sample or cfg["analyst_sample"]
+    analyst_symbols = e4_coverage.analyst_sample(sp500_constituents(), sample, cfg["seed"])
+    earnings_symbols = list(config["e2"]["symbols"])
+    budget = CallBudget(args.max_calls)
+    result = e4_coverage.run_e4(
+        build_sources(budget), earnings_symbols, analyst_symbols, cfg, budget
+    )
+    json_path, md_path = write_report("e4", result, e4_coverage.EXPLANATIONS, out_dir=args.out_dir)
+    print(f"report: {md_path}")
+    print(f"json: {json_path}")
+    return 0
+
+
+def _run_e4_score(args: argparse.Namespace) -> int:
+    import json
+    from datetime import date, timedelta
+
+    from scripts.evals import e4_coverage
+    from scripts.evals._report import write_report
+    from scripts.evals._sources import CallBudget, build_sources, load_config
+
+    paths = e4_coverage.load_reports(args.reports)
+    if not paths:
+        print(f"e4-score: no reports match {args.reports}", file=sys.stderr)
+        return 1
+    today = date.today().isoformat()
+    dates = []
+    for path in paths:
+        with open(path, encoding="utf-8") as fh:
+            for by_source in (json.load(fh).get("predictions") or {}).values():
+                dates += [d for d in (by_source or {}).values() if d and d < today]
+    if not dates:
+        print("e4-score: no predicted date has passed yet", file=sys.stderr)
+        return 1
+    budget = CallBudget(args.max_calls)
+    sources = build_sources(budget)
+    if sources.fmp is None:
+        print("e4-score: FMP is not configured (needs FMP_API_KEY)", file=sys.stderr)
+        return 2
+    lo = (date.fromisoformat(min(dates)) - timedelta(days=1)).isoformat()
+    hi = (date.fromisoformat(max(dates)) + timedelta(days=1)).isoformat()
+    notes: list[str] = []
+    try:
+        actuals = e4_coverage.fetch_actuals(sources.fmp, lo, hi)
+    except Exception as exc:  # noqa: BLE001 - report what we could not fetch
+        print(
+            f"e4-score: could not fetch actual report dates: {type(exc).__name__}", file=sys.stderr
+        )
+        return 1
+    th = load_config()["e4"]["thresholds"]
+    result = e4_coverage.score_e4(paths, actuals, today=today, threshold=th["earnings_correct"])
+    result["notes"] = notes
+    result["sources_used"] = ["fmp"]
+    result["budget"] = f"{budget.used} of {budget.max_calls} calls"
+    json_path, md_path = write_report(
+        "e4score", result, e4_coverage.EXPLANATIONS, out_dir=args.out_dir
+    )
+    print(f"report: {md_path}")
+    print(f"json: {json_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -65,6 +134,16 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--symbols", help="comma-separated symbols (default: Health Care + SPY)")
             p.add_argument("--days", type=int, help="trading days to compare (default from config)")
             p.set_defaults(func=_run_e1)
+        if name == "e4":
+            p.add_argument("--sample", type=int, help="analyst sample size (default from config)")
+            p.set_defaults(func=_run_e4)
+        if name == "e4-score":
+            p.add_argument(
+                "--reports",
+                default="reports/data_source_eval_e4_*.json",
+                help="glob of E4 report JSON files (default reports/data_source_eval_e4_*.json)",
+            )
+            p.set_defaults(func=_run_e4_score)
     return parser
 
 
