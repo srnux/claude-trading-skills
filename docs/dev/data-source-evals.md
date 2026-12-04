@@ -52,6 +52,14 @@ it as a safety stop, not as an exact bill.
 - Needs a configured symbol list (none gives "no symbol list configured") and at least 5 distinct regular-session days, and on each counted day every configured symbol
   must have a usable line. Fewer days gives "need 5 sessions"; missing symbols give "incomplete
   coverage". Both are NOT CHECKED, not a pass.
+- A regular-session line with a trade price but no usable Tauric price, time or stale flag
+  (`stale: null` included) is a Tauric failure, not a skipped line. It counts as an error in the
+  stale-flag share and lowers `tauric_coverage_share`; below 99% the result is a FAIL ("Tauric
+  quote missing on X% of snapshots"). Lines with no trade price cannot be scored for either
+  source; more than 1% of them gives NOT CHECKED ("reference price missing").
+- A failed trade call or Tauric batch is written as a `note` on the affected lines and warned on
+  stderr. The `snapshot` command exits 1 when no line has a trade price, or when odds were
+  requested and none was captured.
 - Only regular-session lines (weekdays 09:30-16:00 New York) are scored. A market holiday is
   detected when the newest Alpaca trade is more than 12 hours old, and those lines count as closed.
 - Rerun: keep the schedule running for a week or more, score, then again after provider changes.
@@ -60,7 +68,7 @@ it as a safety stop, not as an exact bill.
 
 - Measures: for earnings, how often Tauric and FMP give the same next date; for analyst targets,
   the share of a fixed 100-name sample that gets an average price target; for rates, whether a
-  3-month T-bill series exists and has data.
+  3-month T-bill series exists (key or name says 3-month and bill) and its newest value is under 45 days old.
 - Commands: `e4` (capture, stores its predictions in the JSON report), later `e4-score` once the
   predicted dates have passed (it compares predictions with the dates companies really reported).
 - Keys: Tauric, FMP (needed to score).
@@ -95,8 +103,10 @@ it as a safety stop, not as an exact bill.
 - `snapshot --what odds` saves one line per outcome of each market per topic, so a binary
   market gives a "Yes" line and a "No" line, each with its own price. Fields: topic, source,
   question, rules (the resolution wording), outcome, price, volume, close time, illiquid flag,
-  url, fetched_at and `market_key` (source plus url, or source plus question when there is no url;
-  scoring groups a market's outcome lines by it). A topic whose source could not be reached gets
+  url, fetched_at and `market_key` (`source|url|question`, an empty
+  part written as nothing; the url alone is shared by every strike of a Polymarket event or Kalshi
+  series, and `(url, question)` is what the odds fetch dedupes on; scoring groups a market's
+  outcome lines by it). Every snapshot line, quotes and odds, carries `"v": 1`. A topic whose source could not be reached gets
   one line with `unavailable: true`. Scoring (Brier score, comparison with ZQ futures) is not in
   this runner, because it needs resolved markets, which takes months.
 - Keys: none (public APIs). Calls: one budget unit per topic.

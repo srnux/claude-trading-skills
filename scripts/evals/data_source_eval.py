@@ -167,7 +167,12 @@ def _run_snapshot(args: argparse.Namespace) -> int:
     for note in result["notes"] + sources.notes:
         print(f"note: {note}", file=sys.stderr)
     print(f"budget: {budget.used} of {budget.max_calls} calls")
-    return 0 if result["counts"] else 1
+    wanted = ("quotes", "odds") if args.what == "all" else (args.what,)
+    empty = [k for k in wanted if not result["usable"].get(k)]
+    for kind in empty:
+        what = "no trade price" if kind == "quotes" else "no odds line"
+        print(f"error: {kind} snapshot is empty ({what} captured)", file=sys.stderr)
+    return 1 if empty else 0
 
 
 def _run_e2_score(args: argparse.Namespace) -> int:

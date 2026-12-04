@@ -81,6 +81,7 @@ def test_quote_snapshot_fields():
     assert [ln["symbol"] for ln in lines] == ["LH", "SPY", "ZZZ"]
     lh = lines[0]
     assert lh == {
+        "v": 1,
         "ts": "2026-12-04T15:00:00Z",
         "session": "regular",
         "symbol": "LH",
@@ -155,7 +156,21 @@ def test_odds_market_key_falls_back_to_question():
             return got
 
     lines = odds_snapshot(NoUrl(), NOW, CallBudget(10))
-    assert lines[0]["market_key"] == "polymarket|Cut in Dec?"
+    assert lines[0]["market_key"] == "polymarket||Cut in Dec?"
+
+
+def test_odds_market_key_separates_markets_sharing_a_url():
+    class TwoStrikes(FakeOdds):
+        def fetch_topic(self, topic, now, cfg=None):
+            got = super().fetch_topic(topic, now, cfg)
+            if got["odds"]:
+                got["odds"].append(dict(got["odds"][0], question="Cut by 50bp?"))
+            return got
+
+    lines = [ln for ln in odds_snapshot(TwoStrikes(), NOW, CallBudget(10)) if "outcome" in ln]
+    keys = {ln["market_key"] for ln in lines}
+    assert len(keys) == 2
+    assert all(ln["v"] == 1 for ln in lines)
 
 
 def test_odds_snapshot_unavailable_line():
@@ -165,7 +180,7 @@ def test_odds_snapshot_unavailable_line():
     no, yes = lines[0], lines[1]
     assert (no["outcome"], no["price"]) == ("No", 0.3)
     assert (yes["outcome"], yes["price"]) == ("Yes", 0.7)
-    assert no["market_key"] == yes["market_key"] == "polymarket|https://example.test/m"
+    assert no["market_key"] == yes["market_key"] == "polymarket|https://example.test/m|Cut in Dec?"
     assert "outcomes" not in no
     for market in (no, yes):
         assert market["topic"] == "fed" and market["rules"] == "Resolves Yes if the Fed cuts."
@@ -290,13 +305,101 @@ def test_score_e2_incomplete_coverage_is_not_a_pass(tmp_path):
     assert r["verdicts"][0]["reason"] == "incomplete coverage"
 
 
-def test_score_e2_missing_tauric_price_is_incomplete(tmp_path):
+def test_score_e2_missing_tauric_price_is_a_fail_not_a_pass(tmp_path):
     lines = _lines([1, 2, 3, 4, 7])
     for ln in lines:
         if ln["symbol"] == "BBB":
             ln["tauric_price"] = None
     r = score_e2(_write(tmp_path, lines), 900, SYMS)
+    assert r["verdicts"][0]["pass"] is False
+    assert r["metrics"]["tauric_coverage_share"] == pytest.approx(0.5)
+
+
+def test_score_e2_tauric_missing_on_9_of_10_snapshots_is_not_a_pass(tmp_path):
+    lines = _lines([1, 2, 3, 4, 7])
+    for i, ln in enumerate(lines):
+        if i % 10:  # every symbol keeps one good line per day, the other nine lack Tauric
+            ln["tauric_price"] = ln["tauric_time"] = ln["tauric_stale"] = None
+    r = score_e2(_write(tmp_path, lines), 900, SYMS)
+    assert r["verdicts"][0]["pass"] is False
+    assert "Tauric quote missing on 90" in r["verdicts"][0]["reason"]
+    assert r["metrics"]["tauric_coverage_share"] == pytest.approx(0.1)
+
+
+def test_score_e2_null_stale_is_a_tauric_failure(tmp_path):
+    lines = _lines([1, 2, 3, 4, 7])
+    lines[0]["tauric_stale"] = None
+    lines[1]["tauric_stale"] = None
+    r = score_e2(_write(tmp_path, lines), 900, SYMS)
+    assert r["metrics"]["tauric_coverage_share"] == pytest.approx(0.98)
+    assert r["metrics"]["stale_correct_share"] == pytest.approx(0.98)
+    assert r["verdicts"][0]["pass"] is False
+
+
+def test_score_e2_missing_reference_price_is_not_checked(tmp_path):
+    lines = _lines([1, 2, 3, 4, 7])
+    for ln in lines[:2]:
+        ln["trade_price"] = None
+    r = score_e2(_write(tmp_path, lines), 900, SYMS)
     assert r["verdicts"][0]["pass"] is None
+    assert r["verdicts"][0]["reason"] == "reference price missing"
+
+
+def test_quote_snapshot_notes_failures_and_warns(capsys):
+    def boom(_):
+        raise RuntimeError("down")
+
+    src = Sources(tauric=FakeTauric(fail=True), alpaca=FakeAlpaca(), latest_trades=boom)
+    line = quote_snapshot(src, ["LH"], NOW, CallBudget(10))[0]
+    assert "latest trades failed" in line["note"] and "tauric quotes failed" in line["note"]
+    err = capsys.readouterr().err
+    assert "latest trades failed" in err and "tauric quotes failed" in err
+
+
+def test_snapshot_cli_exits_1_when_every_trade_fails(monkeypatch, tmp_path):
+    import argparse
+
+    from scripts.evals import _sources, data_source_eval
+
+    def boom(_):
+        raise RuntimeError("down")
+
+    src = Sources(tauric=FakeTauric([]), alpaca=FakeAlpaca(), latest_trades=boom)
+    monkeypatch.setattr(_sources, "build_sources", lambda budget: src)
+    monkeypatch.setattr(_sources, "load_config", lambda: {"e2": {"symbols": ["LH"]}})
+    args = argparse.Namespace(what="quotes", max_calls=10, out_dir=str(tmp_path))
+    assert data_source_eval._run_snapshot(args) == 1
+
+
+def test_snapshot_cli_exits_1_when_odds_requested_but_none_written(monkeypatch, tmp_path):
+    import argparse
+
+    from scripts.evals import _sources, data_source_eval
+
+    class NoOdds(FakeOdds):
+        def fetch_topic(self, topic, now, cfg=None):
+            return {"odds": [], "notes": [], "dropped": 0, "unavailable": ["kalshi"]}
+
+    src = Sources(event_odds=NoOdds())
+    monkeypatch.setattr(_sources, "build_sources", lambda budget: src)
+    monkeypatch.setattr(_sources, "load_config", lambda: {"e2": {"symbols": ["LH"]}})
+    args = argparse.Namespace(what="odds", max_calls=10, out_dir=str(tmp_path))
+    assert data_source_eval._run_snapshot(args) == 1
+
+
+def test_snapshot_cli_exits_0_when_data_present(monkeypatch, tmp_path):
+    import argparse
+
+    from scripts.evals import _sources, data_source_eval
+
+    monkeypatch.setattr(_sources, "build_sources", lambda budget: _sources_ok())
+    monkeypatch.setattr(_sources, "load_config", lambda: {"e2": {"symbols": ["LH"]}})
+    args = argparse.Namespace(what="quotes", max_calls=10, out_dir=str(tmp_path))
+    assert data_source_eval._run_snapshot(args) == 0
+
+
+def _sources_ok():
+    return _sources()
 
 
 def test_score_e2_ignores_closed_for_stale(tmp_path):

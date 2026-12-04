@@ -85,6 +85,59 @@ def test_latest_trades_parses_and_hides_key(monkeypatch):
     assert "KEYID123456" not in str(exc.value)
 
 
+class _HttpError(Exception):
+    def __init__(self, status):
+        super().__init__(f"HTTP {status}")
+        self.response = type("R", (), {"status_code": status})()
+
+
+def test_latest_trades_retries_once_on_iex_after_403(monkeypatch):
+    monkeypatch.setenv("ALPACA_API_KEY", "KEYID123456")
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "SECRETVALUE789")
+    monkeypatch.delenv("ALPACA_DATA_FEED", raising=False)
+    urls = []
+
+    def flaky(url, headers, timeout):
+        urls.append(url)
+        if "feed=sip" in url:
+            raise _HttpError(403)
+        return {"trades": {"LH": {"p": 1.5, "t": "2026-12-04T17:32:06Z"}}}
+
+    out = alpaca_latest_trades(["LH"], http_get=flaky)
+    assert out["LH"]["price"] == 1.5
+    assert len(urls) == 2 and "feed=sip" in urls[0] and "feed=iex" in urls[1]
+
+
+def test_latest_trades_403_on_iex_is_not_retried_again(monkeypatch):
+    monkeypatch.setenv("ALPACA_DATA_FEED", "iex")
+    calls = []
+
+    def deny(url, headers, timeout):
+        calls.append(url)
+        raise _HttpError(403)
+
+    with pytest.raises(RuntimeError):
+        alpaca_latest_trades(["LH"], http_get=deny)
+    assert len(calls) == 1
+
+
+def test_fmp_only_proxy_runs_under_fmp_routes_and_spends_budget(monkeypatch):
+    monkeypatch.delenv("MARKET_DATA_ROUTES", raising=False)
+    seen = []
+
+    class Target:
+        def get_historical_prices(self, sym):
+            seen.append(os.environ.get("MARKET_DATA_ROUTES"))
+            return sym
+
+    budget = CallBudget(5)
+    proxy = _sources._FmpOnlyProxy(Target(), budget)
+    assert proxy.get_historical_prices("LH") == "LH"
+    assert seen == [_sources.FMP_ONLY_ROUTES]
+    assert budget.used == 1
+    assert "MARKET_DATA_ROUTES" not in os.environ
+
+
 def test_config_loads_on_as_string():
     assert "ON" in load_config()["e5"]["tickers"]
 
