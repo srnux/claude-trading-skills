@@ -17,8 +17,22 @@ from __future__ import annotations
 import math
 
 
+def _require(values, name, what="close"):
+    """Raise ValueError for the first None (or non-finite) value, naming the indicator."""
+    for i, v in enumerate(values):
+        if v is None or (isinstance(v, float) and not math.isfinite(v)):
+            raise ValueError(f"{name} needs a {what} for every session; missing at index {i}")
+
+
+def _require_range(highs, lows, closes, name):
+    _require(highs, name, "high")
+    _require(lows, name, "low")
+    _require(closes, name, "close")
+
+
 def sma(values, n):
     """Simple moving average: the mean of the last n values, from the n-th value."""
+    _require(values, "sma")
     out = [None] * len(values)
     total = 0.0
     for i, value in enumerate(values):
@@ -47,6 +61,7 @@ def _smoothed(values, n, alpha, seed_end):
 
 def ema(values, n, seed_end=None):
     """EMA with alpha 2 / (n + 1), seeded with the mean of the n values ending at seed_end."""
+    _require(values, "ema")
     return _smoothed(values, n, 2 / (n + 1), n - 1 if seed_end is None else seed_end)
 
 
@@ -56,6 +71,7 @@ def _strength(gain, loss):
 
 def rsi(closes, n=14):
     """Wilder's RSI; the first value is at index n (after n changes)."""
+    _require(closes, "rsi")
     out = [None] * len(closes)
     if len(closes) <= n:
         return out
@@ -86,6 +102,7 @@ def rsi(closes, n=14):
 
 def macd(closes, fast=12, slow=26, signal=9):
     """MACD (line, signal, histogram) with TA-Lib's seeding."""
+    _require(closes, "macd")
     first = slow - 1
     slow_line = ema(closes, slow)
     fast_line = ema(closes, fast, first)
@@ -101,6 +118,7 @@ def macd(closes, fast=12, slow=26, signal=9):
 
 def roc(closes, n=20):
     """Rate of change: 100 * (close / close n sessions earlier - 1)."""
+    _require(closes, "roc")
     out = []
     for i, close in enumerate(closes):
         before = closes[i - n] if i >= n else None
@@ -127,6 +145,7 @@ def _mean_of_defined(values, n):
 
 def stochastic(highs, lows, closes, n=14, smooth=3):
     """Slow stochastic (%K, %D): simple means, TA-Lib STOCH."""
+    _require_range(highs, lows, closes, "stochastic")
     raw = []
     for i, close in enumerate(closes):
         if i < n - 1:
@@ -141,6 +160,7 @@ def stochastic(highs, lows, closes, n=14, smooth=3):
 
 def bollinger(closes, n=20, k=2):
     """Bollinger bands (upper, middle, lower, %B, bandwidth %) with the population deviation."""
+    _require(closes, "bollinger")
     middle = sma(closes, n)
     width = []
     for i, mean in enumerate(middle):
@@ -170,6 +190,7 @@ def _true_range(highs, lows, closes, i):
 
 def atr(highs, lows, closes, n=14):
     """Wilder's average true range, seeded with the mean of the first n true ranges."""
+    _require_range(highs, lows, closes, "atr")
     out = [None] * len(closes)
     if len(closes) <= n:
         return out
@@ -186,6 +207,7 @@ def atr(highs, lows, closes, n=14):
 
 def adx(highs, lows, closes, n=14):
     """Wilder's directional movement (adx, plus_di, minus_di) with TA-Lib's seeding."""
+    _require_range(highs, lows, closes, "adx")
     size = len(closes)
     plus = [None] * size
     minus = [None] * size
