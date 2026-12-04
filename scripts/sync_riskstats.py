@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = REPO_ROOT / "scripts" / "riskstats"
 CONSUMERS = SOURCE_DIR / "consumers.txt"
 # (source file in scripts/riskstats/, vendored name in skills/<id>/scripts/)
-MODULES = [("riskstats.py", "_riskstats.py")]
+MODULES = [("riskstats.py", "_riskstats.py"), ("indicators.py", "_indicators.py")]
 
 BANNER = (
     "# VENDORED from scripts/riskstats/{src} by scripts/sync_riskstats.py — do not edit.\n"
