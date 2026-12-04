@@ -10,6 +10,7 @@ from __future__ import annotations
 import glob
 import json
 import random
+import re
 import sys
 from datetime import date, timedelta
 
@@ -48,7 +49,7 @@ EXPLANATIONS = {
     "analyst.pass": "True when enough companies have a target.",
     "tbill.key": "The Tauric series id found for the 3-month T-bill rate (empty means none).",
     "tbill.observations": "How many data points that series returned (need at least 1).",
-    "tbill.pass": "True when a series was found and it has data.",
+    "tbill.pass": "True when a 3-month T-bill series was found and its newest value is under 45 days old.",
     "tauric.scored": "Tauric dates whose day has passed and could be checked against the report.",
     "tauric.correct": "Of those, how many were within 1 day of the real report date.",
     "tauric.share": "Share correct; 98% or more is needed to keep Tauric for earnings_next.",
@@ -123,26 +124,78 @@ def _obs_count(obs) -> int:
     return 0
 
 
-def find_tbill(series_search, series_observations, queries: list[str]) -> dict:
-    """First series key from the queries that has at least one observation."""
+_THREE_MONTH = re.compile(r"(?<![0-9a-z])3m(?![a-z0-9])|3[ _-]?month", re.IGNORECASE)
+TBILL_MAX_AGE_DAYS = 45
+
+
+def _obs_rows(obs) -> list:
+    if isinstance(obs, list):
+        return obs
+    if isinstance(obs, dict):
+        for field in ("data", "observations", "rows", "values"):
+            if isinstance(obs.get(field), list):
+                return obs[field]
+    return []
+
+
+def _latest_end(obs) -> date | None:
+    """Newest ``period.end`` among the observations (None when no row carries a date)."""
+    ends = []
+    for row in _obs_rows(obs):
+        end = ((row or {}).get("period") or {}).get("end") if isinstance(row, dict) else None
+        try:
+            ends.append(date.fromisoformat(str(end)[:10]))
+        except ValueError:
+            continue
+    return max(ends) if ends else None
+
+
+def _is_tbill_3m(hit: dict) -> bool:
+    text = f"{hit.get('key') or ''} {hit.get('name') or ''}"
+    return bool(_THREE_MONTH.search(text)) and "bill" in text.lower()
+
+
+def find_tbill(series_search, series_observations, queries: list[str], today: str | None = None):
+    """A 3-month T-bill series whose newest observation is at most 45 days old.
+
+    A hit qualifies only when its key or name says 3-month and T-bill. Any series that merely
+    has data is not enough: a stale or wrong series would not replace the current rate.
+    """
+    now = date.fromisoformat(today) if today else date.today()
+    stale: tuple[str, date | None] | None = None
+    seen: set[str] = set()
     for query in queries:
         for hit in series_search(query) or []:
             key = hit.get("key") if isinstance(hit, dict) else None
-            if not key:
+            if not key or key in seen or not _is_tbill_3m(hit):
                 continue
-            count = _obs_count(series_observations(key, 5))
-            if count >= 1:
+            seen.add(key)
+            obs = series_observations(key, 5)
+            count = _obs_count(obs)
+            latest = _latest_end(obs)
+            if count >= 1 and latest is not None and (now - latest).days <= TBILL_MAX_AGE_DAYS:
                 return {
                     "key": key,
                     "observations": count,
+                    "latest": latest.isoformat(),
                     "pass": True,
-                    "reason": "a 3-month T-bill series was found and has data",
+                    "reason": f"a 3-month T-bill series was found; latest value {latest}",
                 }
+            if stale is None or (latest or date.min) > (stale[1] or date.min):
+                stale = (key, latest)
+    if stale is not None:
+        key, latest = stale
+        reason = (
+            f"latest value {latest} is older than {TBILL_MAX_AGE_DAYS} days"
+            if latest is not None
+            else "latest value date unreadable"
+        )
+        return {"key": key, "observations": 0, "pass": False, "reason": reason}
     return {
         "key": None,
         "observations": 0,
         "pass": False,
-        "reason": "no 3-month T-bill series with data found: rates_tbill drops Tauric",
+        "reason": "no 3-month T-bill series: rates_tbill drops Tauric",
     }
 
 
@@ -352,7 +405,11 @@ def run_e4(
     if tauric is not None and not state["exhausted"] and not state["stopped"]:
         try:
             tbill = ask(
-                find_tbill, tauric.series_search, tauric.series_observations, cfg["tbill_queries"]
+                find_tbill,
+                tauric.series_search,
+                tauric.series_observations,
+                cfg["tbill_queries"],
+                today,
             )
         except _TauricStop:
             pass

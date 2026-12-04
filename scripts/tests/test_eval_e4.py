@@ -56,24 +56,46 @@ def test_targets_presence_threshold():
     assert r["share"] == 0.94
 
 
+def _tb_obs(end):
+    return {"data": [{"period": {"start": "2026-09-01", "end": end}, "value": 4.1}]}
+
+
 def test_find_tbill_first_query_without_obs_tries_next():
     searched = []
 
     def search(q):
         searched.append(q)
-        return [{"key": "series:A"}] if q == "q1" else [{"key": "series:B"}]
+        key = "series:A.3m.bill" if q == "q1" else "series:B.3m.bill"
+        return [{"key": key, "name": "3-Month Treasury Bill"}]
 
     def obs(key, limit=30):
-        return {"data": []} if key == "series:A" else {"data": [{"v": 1}, {"v": 2}]}
+        return {"data": []} if key.startswith("series:A") else _tb_obs("2026-11-30")
 
-    r = find_tbill(search, obs, ["q1", "q2"])
+    r = find_tbill(search, obs, ["q1", "q2"], today="2026-12-04")
     assert searched == ["q1", "q2"]
-    assert r == {
-        "key": "series:B",
-        "observations": 2,
-        "pass": True,
-        "reason": r["reason"],
-    }
+    assert r["key"] == "series:B.3m.bill" and r["pass"] is True and r["observations"] == 1
+
+
+def test_find_tbill_monthly_series_with_stale_end_fails():
+    key = "series:us.treasury.bill_discount_rate.3m.monthly_avg"
+    r = find_tbill(
+        lambda q: [{"key": key, "name": "3-Month Treasury Bill"}],
+        lambda k, limit=30: _tb_obs("2026-09-30"),
+        ["q"],
+        today="2026-12-04",
+    )
+    assert r["pass"] is False and r["key"] == key
+    assert r["reason"] == "latest value 2026-09-30 is older than 45 days"
+
+
+def test_find_tbill_ignores_series_that_are_not_3m_tbill():
+    hits = [
+        {"key": "series:us.cpi", "name": "Consumer Price Index"},
+        {"key": "series:us.treasury.bill.6m", "name": "6-Month Treasury Bill"},
+        {"key": "series:us.treasury.note.3m", "name": "3-Month Note"},
+    ]
+    r = find_tbill(lambda q: hits, lambda k, limit=30: _tb_obs("2026-12-01"), ["q"], "2026-12-04")
+    assert r["pass"] is False and r["reason"].startswith("no 3-month T-bill series")
 
 
 def test_find_tbill_none():
@@ -175,11 +197,15 @@ class FakeTauric:
 
     def series_search(self, q):
         self._tick()
-        return [{"key": "series:TB3"}] if self.series else []
+        return (
+            [{"key": "series:us.treasury.bill.3m", "name": "3-Month Treasury Bill"}]
+            if self.series
+            else []
+        )
 
     def series_observations(self, key, limit=30):
         self._tick()
-        return {"data": [{"v": 1}]}
+        return {"data": [{"period": {"end": "2026-11-30"}, "value": 1}]}
 
 
 class FakeFmp:
