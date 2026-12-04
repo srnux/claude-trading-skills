@@ -737,7 +737,7 @@ permalink: /ja/workflows/
 
 **必須スキル:** `vcp-screener`, `drawdown-circuit-breaker`, `technical-analyst`, `position-sizer`, `trader-memory-core`, `pre-trade-discipline-gate`
 
-**任意スキル:** `stockbee-momentum-burst-screener`, `stockbee-exhaustion-hammer-screener`, `canslim-screener`, `breakout-trade-planner`, `theme-detector`
+**任意スキル:** `stockbee-momentum-burst-screener`, `stockbee-exhaustion-hammer-screener`, `canslim-screener`, `breakout-trade-planner`, `theme-detector`, `swing-candidate-metrics`
 
 **前提ワークフロー（参考情報）:**
 
@@ -754,10 +754,11 @@ permalink: /ja/workflows/
 | `canslim_candidates` | 5 | なし | — |
 | `theme_candidates` | 6 | なし | — |
 | `validated_setups` | 7 | あり | — |
-| `position_sizing` | 8 | あり | — |
-| `trade_plans` | 9 | なし | `trade-memory-loop` |
-| `candidate_journal_entry` | 10 | あり | `trade-memory-loop` |
-| `pre_trade_discipline_decision` | 11 | あり | — |
+| `candidate_metrics` | 8 | なし | — |
+| `position_sizing` | 9 | あり | — |
+| `trade_plans` | 10 | なし | `trade-memory-loop` |
+| `candidate_journal_entry` | 11 | あり | `trade-memory-loop` |
+| `pre_trade_discipline_decision` | 12 | あり | — |
 
 **ステップ:**
 
@@ -792,23 +793,28 @@ permalink: /ja/workflows/
 - 出力: `validated_setups`
 - **判断:** 明確な週足セットアップ（Stage 2の上昇トレンド、引き締まったベース、または制御されたベースからのStockbee式レンジ拡大）があり、チャートの手動レビューを通過する候補はどれか。エグゾースションハンマーでは、押しが投資仮説を崩すものではなく、当日安値までのリスクが許容範囲かを確認する。technical-analyst の Catalyst & Event Check （ギャップまたは2%以上の足のニュース検索、次回決算日と保有期間の照合）を実行する。通過しない候補は却下する。
 
-**ステップ 8: ポジションサイズを計算する** → `position-sizer`
+**ステップ 8: 候補のメトリクスを計算する** （任意） → `swing-candidate-metrics`
+
+- 入力: `validated_setups`
+- 出力: `candidate_metrics`
+
+**ステップ 9: ポジションサイズを計算する** → `position-sizer`
 
 - 入力: `validated_setups`
 - 出力: `position_sizing`
 
-**ステップ 9: エントリー計画を作成する** （任意） → `breakout-trade-planner`
+**ステップ 10: エントリー計画を作成する** （任意） → `breakout-trade-planner`
 
 - 入力: `validated_setups`, `position_sizing`
 - 出力: `trade_plans`
 
-**ステップ 10: 投資仮説を記録する** （判断ゲート） → `trader-memory-core`
+**ステップ 11: 投資仮説を記録する** （判断ゲート） → `trader-memory-core`
 
 - 入力: `position_sizing`, `trade_plans`
 - 出力: `candidate_journal_entry`
 - **判断:** 検証を通過した各候補について、エントリー、ストップ、目標を含む投資仮説を登録する。取引ごとのリスクが position-sizer の出力と一致し、ポートフォリオ全体のリスク量が上限内であることを確認する。
 
-**ステップ 11: 手動執行規律ゲートを実行する** （判断ゲート） → `pre-trade-discipline-gate`
+**ステップ 12: 手動執行規律ゲートを実行する** （判断ゲート） → `pre-trade-discipline-gate`
 
 - 入力: `candidate_journal_entry`, `position_sizing`, `trade_plans`, `circuit_breaker_decision`
 - 出力: `pre_trade_discipline_decision`
@@ -825,6 +831,8 @@ permalink: /ja/workflows/
 - 注文前にポートフォリオ全体のリスク量が上限内であることを確認する。
 - ブローカーへ手動注文を出す前に pre_trade_discipline_decision が GO であることを確認する。
 - すべての注文はブローカーで手動入力し、自動執行しない。
+- カタリストと調査のニュースはティッカーだけでなく会社名で検索する（LH をティッカーで検索すると Labcorp ではなく Lufthansa が返る）。
+- 候補メトリクスと --deep の調査は判断材料にすぎず、REVIEW_REQUIRED を GO に変えることはない。
 
 **記録先:** `trader-memory-core`
 

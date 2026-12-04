@@ -737,7 +737,7 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 
 **Required skills:** `vcp-screener`, `drawdown-circuit-breaker`, `technical-analyst`, `position-sizer`, `trader-memory-core`, `pre-trade-discipline-gate`
 
-**Optional skills:** `stockbee-momentum-burst-screener`, `stockbee-exhaustion-hammer-screener`, `canslim-screener`, `breakout-trade-planner`, `theme-detector`
+**Optional skills:** `stockbee-momentum-burst-screener`, `stockbee-exhaustion-hammer-screener`, `canslim-screener`, `breakout-trade-planner`, `theme-detector`, `swing-candidate-metrics`
 
 **Prerequisite workflows (informational):**
 
@@ -754,10 +754,11 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 | `canslim_candidates` | 5 | no | — |
 | `theme_candidates` | 6 | no | — |
 | `validated_setups` | 7 | yes | — |
-| `position_sizing` | 8 | yes | — |
-| `trade_plans` | 9 | no | `trade-memory-loop` |
-| `candidate_journal_entry` | 10 | yes | `trade-memory-loop` |
-| `pre_trade_discipline_decision` | 11 | yes | — |
+| `candidate_metrics` | 8 | no | — |
+| `position_sizing` | 9 | yes | — |
+| `trade_plans` | 10 | no | `trade-memory-loop` |
+| `candidate_journal_entry` | 11 | yes | `trade-memory-loop` |
+| `pre_trade_discipline_decision` | 12 | yes | — |
 
 **Steps:**
 
@@ -792,23 +793,28 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 - produces: `validated_setups`
 - **Decision:** Which candidates have a clean weekly setup (Stage 2 uptrend, tight base, or Stockbee-style range expansion from a controlled base) and pass the manual chart review? For exhaustion hammers, confirm the pullback is not thesis-breaking and risk to the day low is acceptable. Run the technical-analyst Catalyst & Event Check (news search for any gap or 2%+ candle, next earnings date versus the holding period). Reject candidates that don't pass.
 
-**Step 8: Calculate position size** → `position-sizer`
+**Step 8: Compute candidate metrics** (optional) → `swing-candidate-metrics`
+
+- consumes: `validated_setups`
+- produces: `candidate_metrics`
+
+**Step 9: Calculate position size** → `position-sizer`
 
 - consumes: `validated_setups`
 - produces: `position_sizing`
 
-**Step 9: Build entry plan** (optional) → `breakout-trade-planner`
+**Step 10: Build entry plan** (optional) → `breakout-trade-planner`
 
 - consumes: `validated_setups`, `position_sizing`
 - produces: `trade_plans`
 
-**Step 10: Register thesis in journal** (decision gate) → `trader-memory-core`
+**Step 11: Register thesis in journal** (decision gate) → `trader-memory-core`
 
 - consumes: `position_sizing`, `trade_plans`
 - produces: `candidate_journal_entry`
 - **Decision:** For each candidate that survived validation, register the thesis with entry / stop / target. Confirm risk per trade matches position-sizer output and total portfolio heat is within budget.
 
-**Step 11: Run manual execution discipline gate** (decision gate) → `pre-trade-discipline-gate`
+**Step 12: Run manual execution discipline gate** (decision gate) → `pre-trade-discipline-gate`
 
 - consumes: `candidate_journal_entry`, `position_sizing`, `trade_plans`, `circuit_breaker_decision`
 - produces: `pre_trade_discipline_decision`
@@ -825,6 +831,8 @@ Operational workflow manifests for the solo-trader OS. Each workflow names the e
 - Verify total portfolio heat is within budget before placing any order.
 - Confirm pre_trade_discipline_decision is GO before placing any manual broker order.
 - All orders are placed manually at the broker; no auto-execution.
+- Catalyst and research news searched by company name, never by ticker alone (a ticker search for LH returns Lufthansa, not Labcorp).
+- Candidate metrics and --deep research are evidence only; they never turn REVIEW_REQUIRED into GO.
 
 **Journal destination:** `trader-memory-core`
 

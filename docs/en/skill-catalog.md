@@ -111,7 +111,7 @@ A comprehensive catalog of all 80 Claude Trading Skills organized by category. B
 | `stockbee-momentum-burst-screener` | `workflow_step` | — |
 | `stockbee-setup-fluency-trainer` | `workflow_step` | — |
 | `strategy-pivot-designer` | `research_only` | — |
-| `swing-candidate-metrics` | `standalone` | Computes a citable metrics table for a given list of swing candidates on demand. |
+| `swing-candidate-metrics` | `workflow_step` | — |
 | `technical-analyst` | `workflow_step` | — |
 | `theme-detector` | `workflow_step` | — |
 | `trade-hypothesis-ideator` | `workflow_step` | — |

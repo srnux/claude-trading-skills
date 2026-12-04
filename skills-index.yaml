@@ -2154,8 +2154,7 @@ skills:
   category: swing-opportunity
   status: beta
   operational_role:
-    type: standalone
-    rationale: "Computes a citable metrics table for a given list of swing candidates on demand."
+    type: workflow_step
   summary: Compute relative strength vs SPY, breakout volume, ATR, volatility, VaR/ES, drawdown, beta,
     earnings-in-hold, analyst target headroom, correlation with holdings and hold-window event odds
     for swing candidates, with every USD amount also in EUR.
@@ -2187,7 +2186,8 @@ skills:
   - portfolio_holdings
   outputs:
   - swing_candidate_metrics
-  workflows: []
+  workflows:
+  - swing-opportunity-daily
 - id: technical-analyst
   display_name: Technical Analyst
   category: trade-planning

@@ -1,0 +1,106 @@
+{
+  "EXMPL": {
+    "last_close": 50.1,
+    "last_close_eur": 46.39,
+    "data_sources": {
+      "bars_levels": "fixture",
+      "bars_returns": "fixture",
+      "returns_price_basis": "split_dividend_adjusted",
+      "earnings_next": "fixture",
+      "analyst": "fixture"
+    },
+    "route_notes": [
+      "synthetic fixture: no source was called"
+    ],
+    "provisional_dates": [],
+    "rs_vs_spy_3m": 6.4,
+    "rs_vs_spy_6m": 11.2,
+    "breakout_volume_ratio": 1.85,
+    "atr14": 1.2,
+    "atr14_eur": 1.11,
+    "atr_pct": 2.4,
+    "vol_1y": 28.5,
+    "vol_20d": 24.1,
+    "var95": -2.6,
+    "es95": -3.7,
+    "max_drawdown": {
+      "depth": -18.0,
+      "peak_date": "2026-02-10",
+      "trough_date": "2026-03-30",
+      "recovered_date": "2026-05-26"
+    },
+    "calmar": 1.9,
+    "beta": 1.1,
+    "beta_se": 0.08,
+    "sigma_hold_pct": 6.95,
+    "next_earnings": "2026-08-04",
+    "earnings_in_hold": false,
+    "analyst_target_mean": 56.0,
+    "analyst_target_mean_eur": 51.85,
+    "target_headroom_pct": 11.78,
+    "company_name": "Example Corp",
+    "catalysts": []
+  },
+  "correlation": {
+    "labels": [
+      "EXMPL",
+      "HOLDA"
+    ],
+    "candidates": [
+      "EXMPL"
+    ],
+    "holdings": [
+      "HOLDA"
+    ],
+    "matrix": [
+      [
+        1.0,
+        0.42
+      ],
+      [
+        0.42,
+        1.0
+      ]
+    ],
+    "observations": 248,
+    "from": "2025-06-30",
+    "to": "2026-06-29",
+    "basis": "returns",
+    "notes": []
+  },
+  "market_events": {
+    "window": {
+      "from": "2026-06-29",
+      "to": "2026-07-20"
+    },
+    "events": [],
+    "notes": [
+      "synthetic fixture: no event source was called"
+    ],
+    "context_only": true
+  },
+  "fx": {
+    "eurusd": 1.08,
+    "as_of": "2026-06-29",
+    "source": "fixture"
+  },
+  "meta": {
+    "generated_at": "2026-06-29T12:00:00+00:00",
+    "as_of": "2026-06-29",
+    "hold_days": 15,
+    "hold_until": "2026-07-20",
+    "benchmark": "SPY",
+    "tickers": [
+      "EXMPL"
+    ],
+    "holdings": [
+      {
+        "symbol": "HOLDA",
+        "name": "Fictional Holding A"
+      }
+    ],
+    "notes": [
+      "SYNTHETIC: EXMPL, Example Corp and HOLDA are fictional; every figure is made up. Not investment advice."
+    ]
+  }
+}

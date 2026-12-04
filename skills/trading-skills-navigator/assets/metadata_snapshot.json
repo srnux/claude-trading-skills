@@ -1533,8 +1533,7 @@
         }
       ],
       "operational_role": {
-        "rationale": "Computes a citable metrics table for a given list of swing candidates on demand.",
-        "type": "standalone"
+        "type": "workflow_step"
       },
       "status": "beta",
       "summary": "Compute relative strength vs SPY, breakout volume, ATR, volatility, VaR/ES, drawdown, beta, earnings-in-hold, analyst target headroom, correlation with holdings and hold-window event odds for swing candidates, with every USD amount also in EUR.",
@@ -2243,7 +2242,8 @@
         "stockbee-exhaustion-hammer-screener",
         "canslim-screener",
         "breakout-trade-planner",
-        "theme-detector"
+        "theme-detector",
+        "swing-candidate-metrics"
       ],
       "prerequisite_workflows": [
         "market-regime-daily"

@@ -23,7 +23,10 @@ optional_steps_skipped:
   - step: 6
     skill: theme-detector
     reason: required-only canonical sample
-  - step: 9
+  - step: 8
+    skill: swing-candidate-metrics
+    reason: required-only canonical sample
+  - step: 10
     skill: breakout-trade-planner
     reason: required-only canonical sample
 
@@ -43,17 +46,17 @@ artifacts:
     skill: technical-analyst
     files:
       canonical: 07_validated_setups.json
-  - step: 8
+  - step: 9
     artifact_id: position_sizing
     skill: position-sizer
     files:
       canonical: 08_position_sizing.json
-  - step: 10
+  - step: 11
     artifact_id: candidate_journal_entry
     skill: trader-memory-core
     files:
       canonical: 10_candidate_journal_entry.yaml
-  - step: 11
+  - step: 12
     artifact_id: pre_trade_discipline_decision
     skill: pre-trade-discipline-gate
     files:

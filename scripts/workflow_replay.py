@@ -540,6 +540,7 @@ def validate_spec(repo_root: Path, spec_path: Path) -> dict[str, Any]:
         "swing_canslim": {"canslim"},
         "swing_theme": {"theme"},
         "swing_validate_setups": {"validated_setups"},
+        "swing_candidate_metrics": {"candidate_metrics"},
         "swing_position_size": {"sizing_parameters"},
         "swing_journal": {"journal"},
         "swing_discipline": {"exposure_decision"},
@@ -3936,6 +3937,96 @@ def _swing_validate_setups(
     return artifacts
 
 
+_SWING_METRICS_FIELDS = (
+    "last_close",
+    "last_close_eur",
+    "data_sources",
+    "route_notes",
+    "provisional_dates",
+    "rs_vs_spy_3m",
+    "rs_vs_spy_6m",
+    "breakout_volume_ratio",
+    "atr14",
+    "atr_pct",
+    "calmar",
+    "var95",
+    "beta",
+    "sigma_hold_pct",
+    "earnings_in_hold",
+    "target_headroom_pct",
+    "company_name",
+    "catalysts",
+)
+_SWING_METRICS_TOP_LEVEL = {"correlation", "market_events", "fx", "meta"}
+_SWING_GATE_KEYS = {"verdict", "decision", "recommendation", "overall_decision", "gate"}
+
+
+def _swing_candidate_metrics(
+    repo_root: Path,
+    spec: Mapping[str, Any],
+    step: Mapping[str, Any],
+    inputs: Mapping[str, Path],
+    consumed: Mapping[str, dict[str, Any]],
+    work: Path,
+    stage: Path,
+) -> dict[str, dict[str, Any]]:
+    """Record swing-candidate-metrics output as evidence for the validated setups.
+
+    The metrics are research, never a gate: the payload must carry no verdict-like key,
+    its event odds must stay context-only, and every validated setup needs a metrics
+    block whose EUR close matches the run's FX rate (EUR = USD / eurusd).
+    """
+    if set(consumed) != {"validated_setups"}:
+        raise ReplayError(f"candidate metrics received unexpected artifacts: {sorted(consumed)}")
+    fixture = _load_json(inputs["candidate_metrics"], "candidate metrics fixture")
+    if not isinstance(fixture, dict):
+        raise ReplayError("candidate metrics fixture must be a mapping")
+    missing_blocks = sorted(_SWING_METRICS_TOP_LEVEL - set(fixture))
+    if missing_blocks:
+        raise ReplayError(f"candidate metrics missing top-level blocks: {missing_blocks}")
+    validated = _load_json(
+        Path(consumed["validated_setups"]["files"]["canonical"]), "validated setups handoff"
+    )
+    symbols = [item["symbol"] for item in validated.get("setups", [])]
+    tickers = fixture["meta"].get("tickers")
+    if not isinstance(tickers, list) or not tickers:
+        raise ReplayError("candidate metrics meta.tickers must be a non-empty list")
+    for ticker in tickers:
+        if ticker not in symbols:
+            raise ReplayError(f"candidate metrics ticker {ticker!r} is not a validated setup")
+    if sorted(tickers) != sorted(symbols):
+        raise ReplayError(
+            f"candidate metrics must cover every validated setup: {sorted(symbols)} "
+            f"vs {sorted(tickers)}"
+        )
+    gate_keys = _SWING_GATE_KEYS & set(fixture)
+    rate = (fixture.get("fx") or {}).get("eurusd")
+    for ticker in tickers:
+        block = fixture.get(ticker)
+        if not isinstance(block, dict):
+            raise ReplayError(f"candidate metrics has no block for {ticker!r}")
+        missing = [field for field in _SWING_METRICS_FIELDS if field not in block]
+        if missing:
+            raise ReplayError(f"candidate metrics for {ticker} missing fields: {missing}")
+        gate_keys |= _SWING_GATE_KEYS & set(block)
+        close = _require_finite_number(block["last_close"], f"{ticker} last_close", minimum=0)
+        if rate is not None and block["last_close_eur"] != round(close / rate, 2):
+            raise ReplayError(
+                f"candidate metrics {ticker} last_close_eur {block['last_close_eur']} != "
+                f"last_close / fx.eurusd ({round(close / rate, 2)})"
+            )
+    if gate_keys:
+        raise ReplayError(
+            f"candidate metrics must not carry a gate verdict (found {sorted(gate_keys)}); "
+            "research never turns REVIEW_REQUIRED into GO"
+        )
+    if fixture["market_events"].get("context_only") is not True:
+        raise ReplayError("candidate metrics market_events must be context_only: true")
+    artifacts = _artifact_paths(stage, step["output_files"])
+    _write_json(Path(artifacts["candidate_metrics"]["files"]["canonical"]), fixture)
+    return artifacts
+
+
 def _swing_position_size(
     repo_root: Path,
     spec: Mapping[str, Any],
@@ -6472,6 +6563,7 @@ EXECUTORS: dict[str, ExecutorRegistration] = {
     "monthly_decision_log": ExecutorRegistration("manual_contract", _monthly_decision_log),
     "swing_theme": ExecutorRegistration("manual_contract", _swing_theme),
     "swing_validate_setups": ExecutorRegistration("manual_contract", _swing_validate_setups),
+    "swing_candidate_metrics": ExecutorRegistration("manual_contract", _swing_candidate_metrics),
     "swing_position_size": ExecutorRegistration("native_cli", _swing_position_size),
     "swing_build_plan": ExecutorRegistration("manual_contract", _swing_build_plan),
     "swing_journal": ExecutorRegistration("manual_contract", _swing_journal),
@@ -6628,11 +6720,11 @@ def _write_manifest(
     }
     if workflow["id"] == "swing-opportunity-daily":
         payload["execution_evidence_limitations"] = [
-            "When step 11 executes, the native discipline CLI consumes checklist answers synthesized from offline fixtures and plan/sizing consistency checks, not human checklist responses.",
+            "When step 12 executes, the native discipline CLI consumes checklist answers synthesized from offline fixtures and plan/sizing consistency checks, not human checklist responses.",
             "No live human-approval workflow is exercised and no broker order is submitted; neither fixture GO nor NO_GO authorizes a real trade.",
-            "In the bundled full-path fixture, the consistent optional written plan yields fixture GO when step 11 executes; this is not human approval."
+            "In the bundled full-path fixture, the consistent optional written plan yields fixture GO when step 12 executes; this is not human approval."
             if variant == "full-path"
-            else "In required-only replay, the optional written plan is absent, so step 11 returns NO_GO when executed.",
+            else "In required-only replay, the optional written plan is absent, so step 12 returns NO_GO when executed.",
         ]
     if workflow["id"] == "stockbee-ep-daily":
         payload["execution_evidence_limitations"] = [

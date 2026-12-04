@@ -54,6 +54,7 @@ optional_skills:
   - canslim-screener
   - breakout-trade-planner
   - theme-detector
+  - swing-candidate-metrics
 
 # Informational only — validator does NOT enforce inter-workflow ordering.
 # See docs/dev/metadata-and-workflow-schema.md § 2.4.
@@ -90,21 +91,24 @@ artifacts:
   - id: validated_setups
     produced_by_step: 7
     required: true
-  - id: position_sizing
+  - id: candidate_metrics
     produced_by_step: 8
+    required: false
+  - id: position_sizing
+    produced_by_step: 9
     required: true
   - id: trade_plans
-    produced_by_step: 9
+    produced_by_step: 10
     required: false
     downstream_hints:
       - trade-memory-loop
   - id: candidate_journal_entry
-    produced_by_step: 10
+    produced_by_step: 11
     required: true
     downstream_hints:
       - trade-memory-loop
   - id: pre_trade_discipline_decision
-    produced_by_step: 11
+    produced_by_step: 12
     required: true
 
 steps:
@@ -196,6 +200,17 @@ steps:
       通過しない候補は却下する。
 
   - step: 8
+    name: Compute candidate metrics
+    name_ja: 候補のメトリクスを計算する
+    skill: swing-candidate-metrics
+    optional: true
+    consumes:
+      - validated_setups
+    produces:
+      - candidate_metrics
+    decision_gate: false
+
+  - step: 9
     name: Calculate position size
     name_ja: ポジションサイズを計算する
     skill: position-sizer
@@ -205,7 +220,7 @@ steps:
       - position_sizing
     decision_gate: false
 
-  - step: 9
+  - step: 10
     name: Build entry plan
     name_ja: エントリー計画を作成する
     skill: breakout-trade-planner
@@ -217,7 +232,7 @@ steps:
       - trade_plans
     decision_gate: false
 
-  - step: 10
+  - step: 11
     name: Register thesis in journal
     name_ja: 投資仮説を記録する
     skill: trader-memory-core
@@ -236,7 +251,7 @@ steps:
       取引ごとのリスクが position-sizer の出力と一致し、ポートフォリオ全体の
       リスク量が上限内であることを確認する。
 
-  - step: 11
+  - step: 12
     name: Run manual execution discipline gate
     name_ja: 手動執行規律ゲートを実行する
     skill: pre-trade-discipline-gate
@@ -267,6 +282,8 @@ manual_review:
   - Verify total portfolio heat is within budget before placing any order.
   - Confirm pre_trade_discipline_decision is GO before placing any manual broker order.
   - All orders are placed manually at the broker; no auto-execution.
+  - Catalyst and research news searched by company name, never by ticker alone (a ticker search for LH returns Lufthansa, not Labcorp).
+  - Candidate metrics and --deep research are evidence only; they never turn REVIEW_REQUIRED into GO.
 manual_review_ja:
   - 実行前に market-regime-daily の exposure_decision が新規リスクを許可していることを確認する。
   - 新規候補の抽出やサイズ計算前に circuit_breaker_decision が TRADING_ALLOWED であることを確認する。
@@ -277,5 +294,7 @@ manual_review_ja:
   - 注文前にポートフォリオ全体のリスク量が上限内であることを確認する。
   - ブローカーへ手動注文を出す前に pre_trade_discipline_decision が GO であることを確認する。
   - すべての注文はブローカーで手動入力し、自動執行しない。
+  - カタリストと調査のニュースはティッカーだけでなく会社名で検索する（LH をティッカーで検索すると Labcorp ではなく Lufthansa が返る）。
+  - 候補メトリクスと --deep の調査は判断材料にすぎず、REVIEW_REQUIRED を GO に変えることはない。
 
 journal_destination: trader-memory-core
