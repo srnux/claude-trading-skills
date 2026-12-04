@@ -27,7 +27,7 @@ import sys
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -223,9 +223,32 @@ class SQLiteJsonCache:
 
 try:
     from _alpaca_data import AlpacaDailyBars
+    from _data_routes import Router
+    from _tauric_data import TauricData
 except ModuleNotFoundError:  # loaded by file path (e.g. repo-level contract tests)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from _alpaca_data import AlpacaDailyBars
+    from _data_routes import Router
+    from _tauric_data import TauricData
+
+# Which bar chain a caller's purpose selects: split-only "as traded" prices for levels,
+# stops, patterns and volume; dividend-adjusted prices for returns and volatility.
+_PURPOSE_CAPABILITY = {"levels": "bars_levels", "returns": "bars_returns"}
+
+
+def _bars_capability(purpose: str) -> str:
+    try:
+        return _PURPOSE_CAPABILITY[purpose]
+    except KeyError:
+        raise ValueError(f"purpose must be 'levels' or 'returns', not {purpose!r}") from None
+
+
+class _SourceSkipped(Exception):
+    """A routed source that cannot answer here; ``kind`` tells the router to move on."""
+
+    def __init__(self, kind: str = "not_configured"):
+        super().__init__(kind)
+        self.kind = kind
 
 
 class FMPClient:
@@ -297,6 +320,13 @@ class FMPClient:
         # Alpaca is the default source for US daily bars / price quotes; None
         # when unconfigured or MARKET_DATA_SOURCE=fmp (FMP-only behavior).
         self._alpaca = AlpacaDailyBars.from_env()
+        # Tauric (None without a key) joins the bar chains of _data_routes.
+        self._tauric = TauricData.from_env()
+        self._bars_router = Router(
+            {"alpaca": self._alpaca_bars, "fmp": self._fmp_bars, "tauric": self._tauric_bars}
+        )
+        # Why each source before the one that answered was passed over (never printed).
+        self.last_route_notes: list[str] = []
         self.last_call_time = 0.0
         self.api_calls_made = 0
         self.cache_hits = 0
@@ -559,12 +589,29 @@ class FMPClient:
         *,
         from_date: str,
         to_date: str,
+        purpose: str = "levels",
     ) -> list[dict[str, Any]]:
-        # Alpaca first for US symbols (oldest-first rows, FMP field names).
-        if self._alpaca is not None and not self.offline:
-            rows = self._alpaca.daily_bars_between(symbol, from_date, to_date)
-            if rows:
-                return list(reversed(rows))  # FMP order: most-recent-first
+        """Daily bars between two ISO dates, most-recent-first ([] when no source has them).
+
+        ``purpose`` is "levels" (split-only prices; Alpaca, then FMP, then Tauric) or
+        "returns" (dividend-adjusted prices; Tauric, then FMP, then Alpaca). Tauric rows
+        carry ``dataSource: "tauric"``; ``last_route_notes`` says which sources were
+        passed over. Offline runs never reach Alpaca or Tauric.
+        """
+        routed = self._bars_router.fetch(_bars_capability(purpose), symbol, from_date, to_date)
+        self.last_route_notes = list(routed.notes)
+        return routed.data or []
+
+    # Bar sources for the router: most-recent-first rows in FMP's shape, or None/[].
+    def _alpaca_bars(
+        self, symbol: str, from_date: str, to_date: str
+    ) -> list[dict[str, Any]] | None:
+        if self._alpaca is None or self.offline:
+            raise _SourceSkipped()
+        rows = self._alpaca.daily_bars_between(symbol, from_date, to_date)
+        return list(reversed(rows)) if rows else None  # FMP order: most-recent-first
+
+    def _fmp_bars(self, symbol: str, from_date: str, to_date: str) -> list[dict[str, Any]]:
         data = self._stable_then_v3(
             "historical-price-eod/full",
             {"symbol": symbol, "from": from_date, "to": to_date},
@@ -576,6 +623,17 @@ class FMPClient:
         if isinstance(data, Mapping):
             data = data.get("historical") or data.get("historicalStockList") or []
         return [dict(row) for row in data] if isinstance(data, list) else []
+
+    def _tauric_bars(
+        self, symbol: str, from_date: str, to_date: str
+    ) -> list[dict[str, Any]] | None:
+        if self._tauric is None or self.offline:
+            raise _SourceSkipped()
+        # Tauric serves the last N sessions up to today: ask for enough to reach from_date.
+        span = (datetime.now(timezone.utc).date() - date.fromisoformat(from_date[:10])).days
+        answer = self._tauric.daily_bars(symbol, max(1, span * 252 // 365 + 5))
+        rows = (answer or {}).get("rows") or []
+        return [dict(r) for r in rows if from_date[:10] <= r["date"] <= to_date[:10]] or None
 
     def get_analyst_estimates_detailed(
         self, symbol: str, *, period: str = "annual", limit: int = 6

@@ -43,9 +43,39 @@ def _redact_key(text: str) -> str:
 
 try:
     from _alpaca_data import AlpacaDailyBars
+    from _data_routes import Router
+    from _tauric_data import TauricData
 except ModuleNotFoundError:  # loaded by file path (e.g. repo-level contract tests)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from _alpaca_data import AlpacaDailyBars
+    from _data_routes import Router
+    from _tauric_data import TauricData
+
+# Which bar chain a caller's purpose selects: split-only "as traded" prices for levels,
+# stops, patterns and volume; dividend-adjusted prices for returns and volatility.
+_PURPOSE_CAPABILITY = {"levels": "bars_levels", "returns": "bars_returns"}
+
+
+def _bars_capability(purpose: str) -> str:
+    try:
+        return _PURPOSE_CAPABILITY[purpose]
+    except KeyError:
+        raise ValueError(f"purpose must be 'levels' or 'returns', not {purpose!r}") from None
+
+
+def _prices_cache_key(symbol: str, days: int, purpose: str) -> str:
+    """Today's key for levels; returns rows are cached apart so the bases never mix."""
+    key = f"prices_{symbol}_{days}"
+    return key if purpose == "levels" else f"{key}_{purpose}"
+
+
+class _SourceSkipped(Exception):
+    """A routed source that cannot answer here; ``kind`` tells the router to move on."""
+
+    def __init__(self, kind: str = "not_configured"):
+        super().__init__(kind)
+        self.kind = kind
+
 
 # --- FMP endpoint fallback: stable (new users) -> v3 (legacy users) ---
 
@@ -176,6 +206,15 @@ class FMPClient:
         # Alpaca is the default source for US daily bars / price quotes; None
         # when unconfigured or MARKET_DATA_SOURCE=fmp (FMP-only behavior).
         self._alpaca = AlpacaDailyBars.from_env()
+        # Tauric (None without a key) joins the bar and quote chains of _data_routes.
+        self._tauric = TauricData.from_env()
+        self._bars_router = Router(
+            {"alpaca": self._alpaca_bars, "fmp": self._fmp_bars, "tauric": self._tauric_bars}
+        )
+        # Sources skipped for the rest of the run after a quota or rate-limit answer.
+        self._quote_circuit: set[str] = set()
+        # Why each source before the one that answered was passed over (never printed).
+        self.last_route_notes: list[str] = []
 
     def _redact_secret(self, text) -> str:
         """Mask raw and URL-encoded key echoes before diagnostics are truncated."""
@@ -378,6 +417,43 @@ class FMPClient:
             return None
         return self._alpaca.daily_bars([symbol], days).get(symbol) or None
 
+    # Bar sources for the router. Each returns FMP's {"symbol", "historical"} shape or None;
+    # one that cannot answer here raises an error whose ``kind`` the router understands.
+    def _alpaca_bars(self, symbol: str, days: int) -> Optional[dict]:
+        if self._alpaca is None:
+            raise _SourceSkipped()
+        rows = self._alpaca_history(symbol, days)
+        return {"symbol": symbol, "historical": rows} if rows else None
+
+    def _fmp_bars(self, symbol: str, days: int) -> Optional[dict]:
+        return self._request_with_fallback("historical", symbol, {"timeseries": days})
+
+    def _tauric_bars(self, symbol: str, days: int) -> Optional[dict]:
+        if self._tauric is None:
+            raise _SourceSkipped()
+        answer = self._tauric.daily_bars(symbol, days)
+        if not answer or not answer.get("rows"):
+            return None
+        return {
+            "symbol": symbol,
+            "historical": answer["rows"],
+            "dataSource": "tauric",
+            "price_basis": answer.get("price_basis"),
+            "provisional_dates": answer.get("provisional_dates") or [],
+            "missing_sessions": answer.get("missing_sessions"),
+            "complete": answer.get("complete"),
+        }
+
+    def _route_bars(self, symbol: str, days: int, purpose: str) -> Optional[dict]:
+        """Walk the bar chain for ``purpose``; record why sources were passed over."""
+        routed = self._bars_router.fetch(_bars_capability(purpose), symbol, days)
+        notes = list(routed.notes)
+        data = routed.data
+        if routed.source == "tauric" and data.get("provisional_dates"):
+            notes.append("tauric: provisional " + ",".join(data["provisional_dates"]))
+        self.last_route_notes = notes
+        return data
+
     def get_economic_calendar(self, from_date: str, to_date: str) -> list[dict]:
         """Fetch the economic calendar for a date range (Issue #495 Batch A).
 
@@ -434,29 +510,33 @@ class FMPClient:
         self.cache[cache_key] = data
         return data
 
-    def get_historical_prices(self, symbol: str, days: int = 90) -> Optional[dict]:
+    def get_historical_prices(
+        self, symbol: str, days: int = 90, purpose: str = "levels"
+    ) -> Optional[dict]:
         """Fetch historical daily OHLCV data.
 
         Args:
             symbol: Stock symbol
             days: Number of trading days to fetch
+            purpose: "levels" (split-only prices for levels, stops, patterns, volume;
+                Alpaca, then FMP, then Tauric) or "returns" (dividend-adjusted prices for
+                returns and volatility; Tauric, then FMP, then Alpaca).
 
         Returns:
             Dict with 'symbol' and 'historical' keys, where 'historical' is a
             list of price dicts (most-recent-first) with: date, open, high, low,
-            close, adjClose, volume
+            close, adjClose, volume. A Tauric answer adds ``dataSource``,
+            ``price_basis``, ``provisional_dates``, ``missing_sessions`` and ``complete``,
+            and its rows carry ``dataSource: "tauric"``. ``last_route_notes`` says which
+            sources were passed over.
         """
-        cache_key = f"prices_{symbol}_{days}"
+        _bars_capability(purpose)
+        cache_key = _prices_cache_key(symbol, days, purpose)
         if cache_key in self.cache:
+            self.last_route_notes = ["cache: hit"]
             return self.cache[cache_key]
 
-        alpaca_rows = self._alpaca_history(symbol, days)
-        if alpaca_rows:
-            data = {"symbol": symbol, "historical": alpaca_rows}
-            self.cache[cache_key] = data
-            return data
-
-        data = self._request_with_fallback("historical", symbol, {"timeseries": days})
+        data = self._route_bars(symbol, days, purpose)
         if data:
             self.cache[cache_key] = data
         return data
