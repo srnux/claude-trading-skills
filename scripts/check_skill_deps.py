@@ -204,6 +204,13 @@ SMOKE_CONTRACTS: dict[str, list[SmokeContract]] = {
             expect_out=("usage:", "--lookback-weeks"),
         )
     ],
+    "swing-candidate-metrics": [
+        SmokeContract(
+            "skills/swing-candidate-metrics/scripts/metrics.py",
+            ("--help",),
+            expect_out=("usage:", "--hold-days"),
+        )
+    ],
     "economic-calendar-fetcher": [
         SmokeContract(
             "skills/economic-calendar-fetcher/scripts/get_economic_calendar.py",

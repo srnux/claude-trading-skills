@@ -6,3 +6,4 @@ intraday-time-machine
 intraday-alerts
 position-sizer
 exposure-coach
+swing-candidate-metrics

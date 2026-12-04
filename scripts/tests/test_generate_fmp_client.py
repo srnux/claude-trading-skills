@@ -35,6 +35,7 @@ GENERATED_SKILLS = {
     "economic-calendar-fetcher",
     "institutional-flow-tracker",
     "cot-contrarian-detector",
+    "swing-candidate-metrics",
 }
 NO_COMPAT_SKILLS = {
     "value-dividend-screener",
@@ -49,6 +50,7 @@ NO_COMPAT_SKILLS = {
     "economic-calendar-fetcher",
     "institutional-flow-tracker",
     "cot-contrarian-detector",
+    "swing-candidate-metrics",
 }
 NO_BUDGET_FAMILY_B = {
     "value-dividend-screener",
