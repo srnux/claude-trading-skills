@@ -243,6 +243,29 @@ def _bars_capability(purpose: str) -> str:
         raise ValueError(f"purpose must be 'levels' or 'returns', not {purpose!r}") from None
 
 
+# Price basis of a "returns" answer, by source, so a consumer can tell what it got: Tauric
+# and yfinance prices are split- and dividend-adjusted; FMP's ``adjClose`` is the
+# dividend-adjusted field (``close`` is split-only); Alpaca bars are split-only
+# (``adjClose == close``), so returns from them leave out dividends.
+_RETURNS_PRICE_BASIS = {
+    "tauric": "split_dividend_adjusted",
+    "fmp": "dividend_adjusted_adjclose",
+    "alpaca": "split_only",
+    "yfinance": "split_dividend_adjusted",
+}
+
+
+def _stamp_returns_basis(data, source):
+    """Copy a "returns" answer with ``dataSource`` and ``price_basis`` on it and its rows."""
+    basis = _RETURNS_PRICE_BASIS.get(source, "unknown")
+    tag = {"dataSource": source, "price_basis": basis}
+    if isinstance(data, list):
+        return [dict(row, **tag) for row in data]
+    out = dict(data, **tag)
+    out["historical"] = [dict(row, **tag) for row in data.get("historical") or []]
+    return out
+
+
 class _SourceSkipped(Exception):
     """A routed source that cannot answer here; ``kind`` tells the router to move on."""
 
@@ -327,6 +350,8 @@ class FMPClient:
         )
         # Why each source before the one that answered was passed over (never printed).
         self.last_route_notes: list[str] = []
+        # Source of the last bar answer: alpaca, fmp, tauric or None.
+        self.last_route_source: str | None = None
         self.last_call_time = 0.0
         self.api_calls_made = 0
         self.cache_hits = 0
@@ -600,6 +625,9 @@ class FMPClient:
         """
         routed = self._bars_router.fetch(_bars_capability(purpose), symbol, from_date, to_date)
         self.last_route_notes = list(routed.notes)
+        self.last_route_source = routed.source
+        if purpose == "returns" and routed.data:
+            return _stamp_returns_basis(routed.data, routed.source)
         return routed.data or []
 
     # Bar sources for the router: most-recent-first rows in FMP's shape, or None/[].

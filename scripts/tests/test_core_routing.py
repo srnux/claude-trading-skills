@@ -51,6 +51,15 @@ TAURIC_ROWS = [
 ]  # fmt: skip
 
 
+def _stamped(rows, source, basis):
+    return [dict(r, dataSource=source, price_basis=basis) for r in rows]
+
+
+TAURIC_RETURNS = _stamped(TAURIC_ROWS, "tauric", "split_dividend_adjusted")
+FMP_RETURNS = _stamped(FMP_ROWS, "fmp", "dividend_adjusted_adjclose")
+ALPACA_RETURNS = _stamped(SPLIT_ROWS, "alpaca", "split_only")
+
+
 def _load(path: pathlib.Path, name: str):
     sys.modules.pop(name, None)
     for shared in ("_fmp_compat", "_alpaca_data", "_tauric_data", "_data_routes"):
@@ -280,12 +289,15 @@ def test_returns_prefers_tauric_adjusted(env, monkeypatch):
         client, "_request_with_fallback", lambda *a, **k: pytest.fail("FMP must not be called")
     )
     data = client.get_historical_prices("AAPL", days=5, purpose="returns")
-    assert data["historical"] == TAURIC_ROWS
-    assert data["historical"][0]["dataSource"] == "tauric"
+    assert data["historical"] == TAURIC_RETURNS
+    assert data["dataSource"] == "tauric"
+    assert data["price_basis"] == "split_dividend_adjusted"
+    assert client.last_route_source == "tauric"
     assert alpaca.calls == []
     assert "prices_AAPL_5_returns" in client.cache
     # Levels for the same symbol and window is a different cache entry and a split-only source.
     assert _unwrap(client.get_historical_prices("AAPL", days=5)) == SPLIT_ROWS
+    assert client.last_route_source == "alpaca"
     assert tauric.calls == [("daily_bars", "AAPL", 5)]
 
 
@@ -294,9 +306,10 @@ def test_returns_falls_back_to_fmp_adjclose_without_tauric(env, monkeypatch):
     alpaca = FakeAlpaca({"AAPL": SPLIT_ROWS})
     client._alpaca = alpaca
     monkeypatch.setattr(client, "_request_with_fallback", FakeFmp(history={"AAPL": FMP_ROWS}))
-    assert _unwrap(client.get_historical_prices("AAPL", days=5, purpose="returns")) == FMP_ROWS
+    assert _unwrap(client.get_historical_prices("AAPL", days=5, purpose="returns")) == FMP_RETURNS
     assert alpaca.calls == []
     assert client.last_route_notes == ["tauric: not_configured"]
+    assert client.last_route_source == "fmp"
 
 
 def test_invalid_purpose_raises(env):
@@ -317,10 +330,83 @@ def test_every_client_routes_bars_by_purpose(rel_path, env, monkeypatch):
     )
     _no_yfinance(client, monkeypatch)
     assert _unwrap(client.get_historical_prices("AAPL", days=5)) == SPLIT_ROWS
+    assert client.last_route_source == "alpaca"
     assert tauric.calls == []
-    assert _unwrap(client.get_historical_prices("AAPL", days=5, purpose="returns")) == TAURIC_ROWS
+    got = _unwrap(client.get_historical_prices("AAPL", days=5, purpose="returns"))
+    assert got == TAURIC_RETURNS
+    assert client.last_route_source == "tauric"
     with pytest.raises(ValueError):
         client.get_historical_prices("AAPL", days=5, purpose="bogus")
+
+
+@pytest.mark.parametrize("rel_path", BAR_CLIENTS)
+def test_every_client_returns_from_fmp_says_use_adjclose(rel_path, env, monkeypatch):
+    client = _client(rel_path)
+    alpaca = FakeAlpaca({"AAPL": SPLIT_ROWS})
+    client._alpaca = alpaca
+    monkeypatch.setattr(client, "_request_with_fallback", FakeFmp(history={"AAPL": FMP_ROWS}))
+    _no_yfinance(client, monkeypatch)
+    data = client.get_historical_prices("AAPL", days=5, purpose="returns")
+    assert _unwrap(data) == FMP_RETURNS
+    if isinstance(data, dict):
+        assert data["dataSource"] == "fmp"
+        assert data["price_basis"] == "dividend_adjusted_adjclose"
+    assert client.last_route_source == "fmp"
+    assert alpaca.calls == []
+
+
+@pytest.mark.parametrize("rel_path", BAR_CLIENTS)
+def test_every_client_returns_from_alpaca_last_is_marked_split_only(rel_path, env, monkeypatch):
+    client = _client(rel_path)
+    client._tauric = FakeTauric()  # configured, but has nothing for the symbol
+    client._alpaca = FakeAlpaca({"AAPL": SPLIT_ROWS})
+    monkeypatch.setattr(client, "_request_with_fallback", FakeFmp())
+    _no_yfinance(client, monkeypatch)
+    data = client.get_historical_prices("AAPL", days=5, purpose="returns")
+    assert _unwrap(data) == ALPACA_RETURNS
+    if isinstance(data, dict):
+        assert data["dataSource"] == "alpaca"
+        assert data["price_basis"] == "split_only"
+    assert client.last_route_source == "alpaca"
+    assert client.last_route_notes[:2] == ["tauric: empty", "fmp: empty"]
+    # Levels rows for the same symbol stay exactly as today: no stamp, and the Alpaca
+    # rows the stamp copied from are not mutated.
+    assert _unwrap(client.get_historical_prices("AAPL", days=5)) == SPLIT_ROWS
+    assert SPLIT_ROWS[0].get("dataSource") is None
+    assert client.last_route_source == "alpaca"
+
+
+def test_returns_from_yfinance_fallback_is_stamped(env, monkeypatch):
+    client = _client("skills/macro-regime-detector/scripts/fmp_client.py")
+    client._alpaca = None
+    monkeypatch.setattr(client, "_request_with_fallback", FakeFmp())
+    monkeypatch.setattr(
+        client, "_get_from_yfinance", lambda s, d: {"symbol": s, "historical": list(SPLIT_ROWS)}
+    )
+    data = client.get_historical_prices("XLK", days=5, purpose="returns")
+    assert data["price_basis"] == "split_dividend_adjusted"
+    assert data["historical"][0]["dataSource"] == "yfinance"
+    assert client.last_route_source == "yfinance"
+    levels = client.get_historical_prices("XLK", days=5)
+    assert levels["historical"] == SPLIT_ROWS
+    assert "price_basis" not in levels
+
+
+def test_garp_returns_from_fmp_and_alpaca_are_stamped(env, monkeypatch, tmp_path):
+    client = _client(GARP_CLIENT, cache_path=tmp_path / "c.sqlite3")
+
+    class _Alpaca:
+        def daily_bars_between(self, symbol, from_date, to_date):
+            return list(SPLIT_ROWS)
+
+    client._alpaca = _Alpaca()
+    monkeypatch.setattr(client, "_stable_then_v3", lambda *a, **k: list(FMP_ROWS))
+    kw = {"from_date": "2026-12-01", "to_date": "2026-12-03", "purpose": "returns"}
+    assert client.get_historical_prices("AAPL", **kw) == FMP_RETURNS
+    assert client.last_route_source == "fmp"
+    monkeypatch.setattr(client, "_stable_then_v3", lambda *a, **k: [])
+    assert client.get_historical_prices("AAPL", **kw) == ALPACA_RETURNS
+    assert client.last_route_source == "alpaca"
 
 
 @pytest.mark.parametrize("rel_path", BAR_CLIENTS)
@@ -352,11 +438,13 @@ def test_garp_history_routes_by_purpose(env, monkeypatch, tmp_path):
     )
     rows = client.get_historical_prices("AAPL", from_date="2026-12-01", to_date="2026-12-03")
     assert rows == SPLIT_ROWS
+    assert client.last_route_source == "alpaca"
     assert tauric.calls == []
     rows = client.get_historical_prices(
         "AAPL", from_date="2026-12-01", to_date="2026-12-03", purpose="returns"
     )
-    assert rows == TAURIC_ROWS
+    assert rows == _stamped(TAURIC_ROWS, "tauric", "split_dividend_adjusted")
+    assert client.last_route_source == "tauric"
     with pytest.raises(ValueError):
         client.get_historical_prices("AAPL", from_date="2026-12-01", to_date="2026-12-03",
                                      purpose="x")  # fmt: skip

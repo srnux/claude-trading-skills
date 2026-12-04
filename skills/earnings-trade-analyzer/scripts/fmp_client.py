@@ -77,6 +77,29 @@ def _prices_cache_key(symbol: str, days: int, purpose: str) -> str:
     return key if purpose == "levels" else f"{key}_{purpose}"
 
 
+# Price basis of a "returns" answer, by source, so a consumer can tell what it got: Tauric
+# and yfinance prices are split- and dividend-adjusted; FMP's ``adjClose`` is the
+# dividend-adjusted field (``close`` is split-only); Alpaca bars are split-only
+# (``adjClose == close``), so returns from them leave out dividends.
+_RETURNS_PRICE_BASIS = {
+    "tauric": "split_dividend_adjusted",
+    "fmp": "dividend_adjusted_adjclose",
+    "alpaca": "split_only",
+    "yfinance": "split_dividend_adjusted",
+}
+
+
+def _stamp_returns_basis(data, source):
+    """Copy a "returns" answer with ``dataSource`` and ``price_basis`` on it and its rows."""
+    basis = _RETURNS_PRICE_BASIS.get(source, "unknown")
+    tag = {"dataSource": source, "price_basis": basis}
+    if isinstance(data, list):
+        return [dict(row, **tag) for row in data]
+    out = dict(data, **tag)
+    out["historical"] = [dict(row, **tag) for row in data.get("historical") or []]
+    return out
+
+
 class _SourceSkipped(Exception):
     """A routed source that cannot answer here; ``kind`` tells the router to move on."""
 
@@ -230,6 +253,8 @@ class FMPClient:
         self._quote_circuit: set[str] = set()
         # Why each source before the one that answered was passed over (never printed).
         self.last_route_notes: list[str] = []
+        # Source of the last bar answer: alpaca, fmp, tauric, yfinance, "cache" or None.
+        self.last_route_source: Optional[str] = None
 
     def _redact_secret(self, text) -> str:
         """Mask raw and URL-encoded key echoes before diagnostics are truncated."""
@@ -481,6 +506,9 @@ class FMPClient:
         if routed.source == "tauric" and data.get("provisional_dates"):
             notes.append("tauric: provisional " + ",".join(data["provisional_dates"]))
         self.last_route_notes = notes
+        self.last_route_source = routed.source
+        if purpose == "returns" and data:
+            data = _stamp_returns_basis(data, routed.source)
         return data
 
     def get_earnings_calendar(self, from_date: str, to_date: str) -> Optional[list[dict]]:
@@ -567,6 +595,7 @@ class FMPClient:
         cache_key = _prices_cache_key(symbol, days, purpose)
         if cache_key in self.cache:
             self.last_route_notes = ["cache: hit"]
+            self.last_route_source = "cache"
             return self.cache[cache_key]
 
         data = self._route_bars(symbol, days, purpose)
