@@ -80,6 +80,7 @@ TICKER_FIELDS = (
     "sigma_hold_pct",
     "next_earnings",
     "earnings_in_hold",
+    "earnings_near_hold_end",
     "analyst_target_mean",
     "analyst_target_mean_eur",
     "target_headroom_pct",
@@ -146,6 +147,23 @@ def earnings_in_hold(today: date, next_earnings, hold_days: int) -> bool:
     if day is None or day < today:
         return False
     return sessions_until(today, day) <= hold_days
+
+
+NEAR_HOLD_END_SESSIONS = 2
+
+
+def earnings_near_hold_end(today: date, next_earnings, hold_days: int) -> bool:
+    """True when earnings fall just after the computed hold end (within 2 weekday sessions).
+
+    The hold end counts weekdays only, so an exchange holiday in the hold (Christmas, New Year,
+    Thanksgiving ...) puts the real end one session later than computed. Earnings right after
+    the computed end may therefore still be inside the hold.
+    """
+    day = _parse_day(next_earnings)
+    if day is None or day < today:
+        return False
+    end = session_after(today, hold_days)
+    return day > end and sessions_until(end, day) <= NEAR_HOLD_END_SESSIONS
 
 
 # --- data layer --------------------------------------------------------------------------------
@@ -504,6 +522,13 @@ def ticker_metrics(ticker, hold_days, data, rate, today, spy_rows, spy_risk) -> 
     notes += [f"earnings_next: {n}" for n in enotes]
     out["next_earnings"] = next_earnings
     out["earnings_in_hold"] = earnings_in_hold(today, next_earnings, hold_days)
+    out["earnings_near_hold_end"] = earnings_near_hold_end(today, next_earnings, hold_days)
+    if out["earnings_near_hold_end"]:
+        notes.append(
+            f"earnings {next_earnings} fall just after the computed hold end "
+            f"{session_after(today, hold_days).isoformat()}; exchange holidays are not removed, "
+            "so they may still be inside the hold"
+        )
 
     analyst, source, anotes = data.analyst(ticker)
     sources["analyst"] = source
@@ -598,16 +623,21 @@ def events_block(today: date, hold_days: int, rate, events_fn) -> dict:
         "label": EVENTS_LABEL,
         "window": {"from": today.isoformat(), "to": end.isoformat()},
         "events": [],
+        "unavailable": [],
         "notes": [],
     }
     if events_fn is None:
         block["notes"].append("event odds skipped (--no-events)")
         return block
     try:
-        odds = list(events_fn(today, end) or [])
+        odds = events_fn(today, end)
+        odds = [] if odds is None else odds
     except Exception as exc:  # noqa: BLE001 - context only, never break the run
         block["notes"].append(f"event odds unavailable ({type(exc).__name__}: {exc})")
+        block["unavailable"] = ["all"]
         return block
+    block["unavailable"] = list(getattr(odds, "unavailable", []) or [])
+    block["notes"].extend(getattr(odds, "notes", []) or [])
     for item in odds:
         item = dict(item)
         item["volume_usd_eur"] = _fx.eur(item.get("volume_usd"), rate)
@@ -748,7 +778,8 @@ def render_markdown(report: dict, rate) -> str:
         m = report[t]
         lines.append(
             f"| {t} | {m['next_earnings'] or 'n/a'} | "
-            f"{'YES' if m['earnings_in_hold'] else 'no'} | "
+            f"{'YES' if m['earnings_in_hold'] else 'no'}"
+            f"{' (near hold end)' if m.get('earnings_near_hold_end') else ''} | "
             f"{_money(m['analyst_target_mean'], rate)} | "
             f"{_pct(m['target_headroom_pct'], True)} | {len(m['catalysts'] or [])} |"
         )
@@ -784,6 +815,10 @@ def render_markdown(report: dict, rate) -> str:
     ]
     if events["events"]:
         lines += _events_table(events["events"], rate)
+        if events.get("unavailable"):
+            lines.append(f"Partial: event odds unavailable for {', '.join(events['unavailable'])}.")
+    elif events.get("unavailable"):
+        lines.append(f"Event odds unavailable ({', '.join(events['unavailable'])}).")
     else:
         lines.append("No market events found in the hold window.")
     for note in events["notes"]:
@@ -829,6 +864,19 @@ def render_markdown(report: dict, rate) -> str:
 # --- CLI ---------------------------------------------------------------------------------------
 
 
+_ROUTES_RESTORE: list = []
+
+
+def restore_routes() -> None:
+    """Put MARKET_DATA_ROUTES back to its value from before ``data_from_env`` changed it."""
+    while _ROUTES_RESTORE:
+        previous = _ROUTES_RESTORE.pop(0)
+        if previous is None:
+            os.environ.pop("MARKET_DATA_ROUTES", None)
+        else:
+            os.environ["MARKET_DATA_ROUTES"] = previous
+
+
 def data_from_env():
     """The live data layer, or None when neither an FMP nor an Alpaca key is set."""
     fmp_key = (os.getenv("FMP_API_KEY") or "").strip()
@@ -845,6 +893,9 @@ def data_from_env():
             return None
         # Without an FMP key, keep FMP out of the bar and quote chains.
         if not (os.getenv("MARKET_DATA_ROUTES") or "").strip():
+            # The generated clients read os.environ at call time, so the override has to live in
+            # the environment for the run; main() puts the previous value back afterwards.
+            _ROUTES_RESTORE.append(os.environ.get("MARKET_DATA_ROUTES"))
             os.environ["MARKET_DATA_ROUTES"] = (
                 "bars_levels=alpaca,tauric;bars_returns=tauric,alpaca;quotes=tauric,alpaca"
             )
@@ -879,6 +930,13 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None, data=None, events_fn=None, now=None) -> int:
+    try:
+        return _run(argv, data, events_fn, now)
+    finally:
+        restore_routes()
+
+
+def _run(argv, data, events_fn, now) -> int:
     args = _parser().parse_args(argv)
     if args.hold_days < 1:
         print("error: --hold-days must be at least 1", file=sys.stderr)

@@ -7,6 +7,7 @@ connection fails the test.
 from __future__ import annotations
 
 import json
+import os
 import socket
 from datetime import datetime, timezone
 
@@ -117,6 +118,31 @@ def test_no_fmp_key_keeps_fmp_out_of_the_bar_chains(monkeypatch):
     assert earnings is None and "fmp: not_configured" in notes
 
 
+def test_main_restores_market_data_routes(tmp_path, monkeypatch):
+    monkeypatch.delenv("FMP_API_KEY", raising=False)
+    monkeypatch.delenv("MARKET_DATA_ROUTES", raising=False)
+    monkeypatch.delenv("MARKET_DATA_SOURCE", raising=False)
+    monkeypatch.setenv("ALPACA_API_KEY", "a")  # pragma: allowlist secret
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "b")  # pragma: allowlist secret
+    seen = []
+
+    def fake_build(*args, **kwargs):
+        seen.append(os.environ.get("MARKET_DATA_ROUTES"))
+        raise RuntimeError("stop")
+
+    monkeypatch.setattr(metrics, "build_report", fake_build)
+    monkeypatch.setattr(metrics.portfolio_reader, "read_holdings", lambda p: [])
+    with pytest.raises(RuntimeError):
+        metrics.main(["--tickers", "AAA", "--no-eur", "--output-dir", str(tmp_path)])
+    assert seen and "bars_levels=alpaca" in seen[0]  # in force during the run
+    assert "MARKET_DATA_ROUTES" not in os.environ  # and gone afterwards, even on an error
+
+    monkeypatch.setenv("MARKET_DATA_ROUTES", "")
+    with pytest.raises(RuntimeError):
+        metrics.main(["--tickers", "AAA", "--no-eur", "--output-dir", str(tmp_path)])
+    assert os.environ["MARKET_DATA_ROUTES"] == ""
+
+
 def test_no_fmp_key_with_fmp_only_source_is_an_error(monkeypatch):
     monkeypatch.delenv("FMP_API_KEY", raising=False)
     monkeypatch.setenv("MARKET_DATA_SOURCE", "fmp")
@@ -209,6 +235,26 @@ def test_market_events_in_hold_from_vendored_event_odds(tmp_path, monkeypatch):
     md = metrics.render_markdown(report, RATE)
     assert "| fed_decision | kalshi | Fed holds in December?" in md
     assert "illiquid" in md
+
+
+def test_unreachable_event_sources_are_unavailable_not_none(monkeypatch):
+    series = {"SPY": make_rows(base=500, phase=0.3), "AAA": make_rows(base=120, phase=0.1)}
+    data = _live_data(monkeypatch, series)
+
+    def down(url):
+        raise _event_odds.SourceUnavailable("down")
+
+    def events(start, end):
+        return _event_odds.events_in_window(start, end, ["fed_decision"], now=NOW, fetch=down)
+
+    report = metrics.build_report(["AAA"], 15, [], data, RATE, TODAY, NOW, events_fn=events)
+    block = report["market_events"]
+    assert block["events"] == []
+    assert set(block["unavailable"]) == {"fed_decision:polymarket", "fed_decision:kalshi"}
+    assert block["notes"]
+    md = metrics.render_markdown(report, RATE)
+    assert "Event odds unavailable (fed_decision:polymarket, fed_decision:kalshi)" in md
+    assert "No market events found" not in md
 
 
 def test_eu_bars_via_yfinance_and_its_earnings_date(monkeypatch):

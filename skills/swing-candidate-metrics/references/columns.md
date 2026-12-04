@@ -38,6 +38,7 @@ the script keeps FMP out of the bar and quote chains.
 | `sigma_hold_pct` | % | `vol_1y` × √(hold days ÷ 252): a one-sigma move over the hold. |
 | `next_earnings` | date | Next earnings date on or after today. |
 | `earnings_in_hold` | bool | True when `next_earnings` is within the hold period (weekday sessions; exchange holidays are not removed). |
+| `earnings_near_hold_end` | bool | True when earnings fall after the computed hold end but within 2 weekday sessions of it. Exchange holidays are not removed, so the real hold can run a session longer than computed; treat this as possibly in the hold. |
 | `analyst_target_mean`, `analyst_target_mean_eur` | USD, EUR | Mean analyst price target. |
 | `target_headroom_pct` | % | `analyst_target_mean` ÷ `last_close` − 1, × 100. |
 | `company_name` | text | Company name when a source gave one (news is searched by name, never by ticker). |

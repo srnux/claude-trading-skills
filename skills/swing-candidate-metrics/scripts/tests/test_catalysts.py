@@ -61,6 +61,22 @@ def test_queries_use_company_name_not_ticker():
     assert out[0]["publisher"] == "Barchart"
 
 
+def test_single_word_company_name_warns_of_unrelated_matches():
+    router = FakeRouter([_article("Gap shares jump", "2026-11-04T12:00:00Z")])
+    out = catalysts.find_catalysts("GAP", "Gap Inc.", BARS, router)
+    assert out[0]["status"] == "found"
+    assert "single word 'Gap'" in out[0]["note"]
+    assert "unrelated" in out[0]["note"]
+    none = catalysts.find_catalysts("SO", "Southern Co", BARS, FakeRouter())
+    assert "single word 'Southern'" in none[0]["note"]
+
+
+def test_multi_word_company_name_has_no_single_word_note():
+    router = FakeRouter([_article("Motorola beats", "2026-11-04T12:00:00Z")])
+    out = catalysts.find_catalysts("MSI", "Motorola Solutions Inc.", BARS, router)
+    assert out[0]["note"] is None
+
+
 def test_search_window_is_session_and_next_trading_day():
     router = FakeRouter([_article("x", "2026-11-04T12:00:00Z")])
     catalysts.find_catalysts("LH", "Labcorp", BARS, router)
