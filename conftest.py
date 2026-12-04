@@ -153,3 +153,12 @@ def _fmp_only_market_data(monkeypatch):
     when ALPACA_* keys are set, so default every test to FMP-only behavior.
     Tests that exercise the Alpaca path delete MARKET_DATA_SOURCE themselves."""
     monkeypatch.setenv("MARKET_DATA_SOURCE", "fmp")
+
+
+@pytest.fixture(autouse=True)
+def _no_tauric_credentials(monkeypatch, tmp_path_factory):
+    """Keep tests offline and key-free: drop any Tauric key from the environment and point
+    the TradingAgents home (credentials.json) at an empty directory, so a developer's real
+    credentials file is never found. Tests that need a key set these themselves."""
+    monkeypatch.delenv("TAURIC_API_KEY", raising=False)
+    monkeypatch.setenv("TRADINGAGENTS_HOME", str(tmp_path_factory.mktemp("tradingagents_home")))
