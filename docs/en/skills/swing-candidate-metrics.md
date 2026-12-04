@@ -73,7 +73,10 @@ python3 skills/swing-candidate-metrics/scripts/metrics.py \
 
 ## 5. Workflow
 
-1. Collect the candidate tickers (US symbols) and the planned hold period in sessions.
+1. Collect the candidate tickers and the planned hold period in sessions. Candidates must be
+   US-listed (the swing screen is US-only): the script rejects `.DE`, `.CO` and other non-US
+   symbols with a stderr message and a report note, and exits 1 if no US candidate remains.
+   Non-US symbols are fine as holdings; they only join the correlation.
 2. Run the script (default portfolio `state/portfolio.md`, default output `reports/`):
 
    ```bash

@@ -28,6 +28,7 @@ _DEFAULT_TYPE_RULES = {
     "etf": (".DE", "XETRA"),
 }
 _SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9.\-]{0,11}$")
+_TOTAL_RE = re.compile(r"\btotals?\b", re.IGNORECASE)
 
 
 def _cells(line: str) -> list:
@@ -116,8 +117,10 @@ def _map_row(row: dict, rules: dict, overrides: dict) -> dict | None:
     name = _clean(row.get("instrument", ""))
     raw_ticker = _clean(row.get("ticker", ""))
     kind = _clean(row.get("type", ""))
-    if not name or name.lower().startswith("total"):
-        return None
+    if not name or _TOTAL_RE.search(name):
+        return None  # total rows are not holdings
+    if not kind and not raw_ticker and name not in overrides:
+        return None  # separator / subtotal rows: neither a type nor a ticker
     out = {
         "name": name,
         "ticker": None,
