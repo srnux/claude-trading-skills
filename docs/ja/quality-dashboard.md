@@ -19,7 +19,7 @@ generated: true
 
 | 合計 | 本番 | ベータ | 知識のみ | 実行可能 | テストあり | テストなし |
 |---:|---:|---:|---:|---:|---:|---:|
-| 79 | 62 | 17 | 3 | 76 | 76 | 0 |
+| 80 | 62 | 18 | 3 | 77 | 77 | 0 |
 
 ## テストカバレッジ
 
@@ -35,11 +35,11 @@ generated: true
 
 | プロバイダ | 件数 |
 |---|---:|
-| FMP | 29 |
+| FMP | 30 |
 | FINVIZ | 4 |
-| ALPACA | 2 |
-| その他の外部プロバイダ | 13 |
-| オフライン（外部データなし） | 35 |
+| ALPACA | 3 |
+| その他の外部プロバイダ | 14 |
+| オフライン（外部データなし） | 34 |
 
 ## ベータパイプライン
 
@@ -60,6 +60,7 @@ generated: true
 | `stockbee-exhaustion-hammer-screener` | not yet measured |
 | `stockbee-momentum-burst-screener` | not yet measured |
 | `stockbee-setup-fluency-trainer` | not yet measured |
+| `swing-candidate-metrics` | not yet measured |
 | `trade-performance-coach` | not yet measured |
 | `us-undervalued-growth-screener` | not yet measured |
 
@@ -133,6 +134,7 @@ generated: true
 | **Stockbee Momentum Burst Screener** (`stockbee-momentum-burst-screener`) | ベータ | はい | はい | 99.7% |
 | **Stockbee Setup Fluency Trainer** (`stockbee-setup-fluency-trainer`) | ベータ | はい | はい | 100.0% |
 | **Strategy Pivot Designer** (`strategy-pivot-designer`) | 本番 | はい | はい | 95.9% |
+| **Swing Candidate Metrics** (`swing-candidate-metrics`) | ベータ | はい | はい | not yet measured |
 | **Technical Analyst** (`technical-analyst`) | 本番 | はい | はい | 90.9% |
 | **Theme Detector** (`theme-detector`) | 本番 | はい | はい | 86.4% |
 | **Trade Hypothesis Ideator** (`trade-hypothesis-ideator`) | 本番 | はい | はい | 73.6% |
