@@ -65,7 +65,7 @@
     "observations": 248,
     "from": "2025-06-30",
     "to": "2026-06-29",
-    "basis": "returns",
+    "basis": "daily simple returns of returns-chain (dividend-adjusted) bars",
     "notes": []
   },
   "market_events": {
@@ -95,7 +95,7 @@
     ],
     "holdings": [
       {
-        "symbol": "HOLDA",
+        "ticker": "HOLDA",
         "name": "Fictional Holding A"
       }
     ],

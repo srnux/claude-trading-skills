@@ -365,6 +365,30 @@ def test_events_in_window_filters_by_end_date():
     assert none == []
 
 
+def test_events_in_window_carries_notes_and_unavailable_sources():
+    boom = eo.SourceUnavailable("down")
+    odds = eo.events_in_window(
+        date(2026, 12, 9),
+        date(2026, 12, 9),
+        topics=["fed_decision"],
+        now=NOW,
+        cfg=CFG,
+        fetch=_router(poly=boom, kalshi=boom),
+    )
+    assert odds == []
+    assert set(odds.unavailable) == {"fed_decision:polymarket", "fed_decision:kalshi"}
+    assert odds.notes and all(n.startswith("fed_decision: ") for n in odds.notes)
+    ok = eo.events_in_window(
+        date(2026, 12, 9),
+        date(2026, 12, 9),
+        topics=["fed_decision"],
+        now=NOW,
+        cfg=CFG,
+        fetch=_router(poly=_poly(), kalshi=_kalshi()),
+    )
+    assert ok.unavailable == []
+
+
 # --- formatting ------------------------------------------------------------------------------
 
 

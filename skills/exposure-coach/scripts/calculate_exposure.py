@@ -667,9 +667,15 @@ def format_event_odds_section(block: dict, rate) -> list:
             lines.append(f"- Note: {note}")
         if topic["notes"]:
             lines.append("")
-    fx_note = _fx.note(rate)
-    if fx_note:
-        lines.extend([fx_note, ""])
+    if rate is not None:
+        # Not _fx.note(): its "$1.0800" rate would read as a USD amount without a EUR value.
+        lines.extend(
+            [
+                f"Euro values use EUR/USD {rate.rate:.4f} ({rate.source}, {rate.as_of}); broker "
+                "EUR quotes from European venues can differ by a few cents.",
+                "",
+            ]
+        )
     return lines
 
 

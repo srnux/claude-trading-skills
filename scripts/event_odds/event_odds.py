@@ -441,13 +441,29 @@ def fetch_topic(topic, now, cfg=None, fetch=None):
     return {"odds": odds, "notes": notes, "dropped": dropped, "unavailable": unavailable}
 
 
+class WindowOdds(list):
+    """The odds list from ``events_in_window``, plus the per-topic ``notes`` and ``unavailable``.
+
+    A plain list for existing callers; ``unavailable`` holds "topic:source" for every source that
+    could not be reached, so "no events" can be told apart from "could not look".
+    """
+
+    def __init__(self, items=()):
+        super().__init__(items)
+        self.notes = []
+        self.unavailable = []
+
+
 def events_in_window(start, end, topics=None, now=None, cfg=None, fetch=None):
     """Odds whose ``end_date`` falls on a day within ``[start, end]`` (UTC dates, inclusive)."""
     cfg = cfg if cfg is not None else load_topics()
     now = now or datetime.now(timezone.utc)
-    out = []
+    out = WindowOdds()
     for topic in topics or sorted(cfg["topics"]):
-        for item in fetch_topic(topic, now, cfg, fetch)["odds"]:
+        got = fetch_topic(topic, now, cfg, fetch)
+        out.notes.extend(f"{topic}: {n}" for n in got["notes"])
+        out.unavailable.extend(f"{topic}:{src}" for src in got["unavailable"])
+        for item in got["odds"]:
             try:
                 day = _parse_time(item["end_date"]).date()
             except ValueError:

@@ -153,4 +153,5 @@ def test_rate_is_resolved_once_and_json_and_markdown_share_it(monkeypatch, tmp_p
     assert rich["event_odds"]["fx"]["eurusd"] == 1.1
     md = md_path.read_text(encoding="utf-8")
     assert "$21,190,287.38 (€19,263,897.62)" in md
-    assert "1 € = $1.1000" in md
+    assert "Euro values use EUR/USD 1.1000" in md
+    assert "1 € = $" not in md

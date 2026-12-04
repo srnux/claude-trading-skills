@@ -37,6 +37,7 @@ TICKER_FIELDS = {
     "sigma_hold_pct",
     "next_earnings",
     "earnings_in_hold",
+    "earnings_near_hold_end",
     "analyst_target_mean",
     "target_headroom_pct",
     "catalysts",
@@ -173,6 +174,32 @@ def test_earnings_in_hold_flag():
     assert report["AAA"]["next_earnings"] == "2026-12-18"
     assert report["AAA"]["earnings_in_hold"] is True
     assert report["AAA"]["data_sources"]["earnings_next"] == "tauric"
+
+
+def test_earnings_just_after_the_hold_end_across_christmas_is_flagged():
+    # Mon 2026-12-21 + 5 weekdays = Mon 2026-12-28, but Fri 12-25 is closed: the real end is 12-29.
+    today = date(2026, 12, 21)
+    assert metrics.session_after(today, 5) == date(2026, 12, 28)
+    assert metrics.earnings_in_hold(today, "2026-12-29", 5) is False  # the false negative
+    assert metrics.earnings_near_hold_end(today, "2026-12-29", 5) is True
+    assert metrics.earnings_near_hold_end(today, "2026-12-30", 5) is True
+    assert metrics.earnings_near_hold_end(today, "2026-12-31", 5) is False  # 3 sessions after
+    assert metrics.earnings_near_hold_end(today, "2026-12-24", 5) is False  # inside the hold
+    assert metrics.earnings_near_hold_end(today, None, 5) is False
+
+
+def test_near_hold_end_earnings_get_a_note_and_a_marker():
+    # TODAY is Fri 2026-12-04; a 5-session hold ends 12-11, earnings on Mon 12-14.
+    tauric = FakeTauric(
+        calendar={"AAA": {"earnings": {"earnings_date": "2026-12-14"}}},
+        analyst={"AAA": {"target_mean_price": 150.0}},
+    )
+    report = _report(tickers=("AAA",), data=_data(tauric=tauric), hold=5)
+    aaa = report["AAA"]
+    assert aaa["earnings_in_hold"] is False
+    assert aaa["earnings_near_hold_end"] is True
+    assert any("just after the computed hold end" in n for n in aaa["route_notes"])
+    assert "no (near hold end)" in metrics.render_markdown(report, RATE)
 
 
 PORTFOLIO_MD = """# Portfolio Snapshot

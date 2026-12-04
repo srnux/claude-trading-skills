@@ -169,6 +169,11 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
         return []
     name, name_source, name_note = resolve_company_name(ticker, company_name, router)
     query = name if name_source == "ticker" else clean_company_name(name)
+    one_word_note = None
+    if name_source != "ticker" and len(query.split()) == 1:
+        one_word_note = (
+            f"query is the single word '{query}'; matches may be unrelated to the company"
+        )
     ranked = sorted(range(len(moves)), key=lambda i: (-abs(moves[i][1]), -i))
     allowed = set(ranked[:MAX_SEARCHES])
     stop = None  # route-note kind that ended the searching
@@ -231,6 +236,8 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
             entry["note"] = skip
         elif not searched:
             entry["note"] = _NOT_SEARCHED_NOTE
+        if one_word_note:
+            entry["note"] = f"{entry['note']}; {one_word_note}" if entry["note"] else one_word_note
         if name_note:
             entry["note"] = f"{entry['note']}; {name_note}" if entry["note"] else name_note
         results.append(entry)
