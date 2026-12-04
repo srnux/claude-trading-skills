@@ -3262,6 +3262,17 @@ def main(argv: list[str] | None = None) -> int:
     ap_p.add_argument("--expected-entry", type=float, default=None, help="Expected entry price")
     ap_p.add_argument("--expected-stop", type=float, default=None, help="Expected stop price")
 
+    # link-report (cross-reference an analysis report, e.g. /swing --deep)
+    lr_p = sub.add_parser("link-report", help="Link an analysis report to a thesis")
+    lr_p.add_argument("thesis_id", help="Thesis ID")
+    lr_p.add_argument("--skill", required=True, help="Skill that wrote the report")
+    lr_p.add_argument("--file", required=True, help="Report path, e.g. reports/x.md")
+    lr_p.add_argument(
+        "--date",
+        default=datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        help="Report date (YYYY-MM-DD)",
+    )
+
     # attach-futures-position (futures-position-sizer SIZED report)
     afp_p = sub.add_parser(
         "attach-futures-position", help="Attach a futures-position-sizer SIZED report"
@@ -3416,6 +3427,9 @@ def main(argv: list[str] | None = None) -> int:
             expected_stop=args.expected_stop,
         )
         print(f"Attached position to {args.thesis_id}: {t['position']['shares']} shares")
+    elif args.command == "link-report":
+        link_report(state_dir, args.thesis_id, args.skill, args.file, args.date)
+        print(f"Linked {args.file} to {args.thesis_id} ({args.skill})")
     elif args.command == "attach-futures-position":
         t = attach_futures_position(
             state_dir,

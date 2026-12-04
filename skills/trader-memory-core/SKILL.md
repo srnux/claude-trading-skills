@@ -284,6 +284,13 @@ Python: `thesis_store.attach_futures_position(state_dir, thesis_id, report_path)
 **Link related reports:**
 
 Use `thesis_store.link_report(state_dir, thesis_id, skill, file, date)` to cross-reference analysis documents.
+From the CLI (for example, `/swing --deep` attaches its report with skill `swing-deep`):
+
+```bash
+python3 skills/trader-memory-core/scripts/trader_memory_cli.py store --state-dir state/theses/ \
+  link-report <id> --skill swing-deep --file reports/swing_deep_2026-06-29_120000.md \
+  --date 2026-06-29
+```
 
 ### 4. Review — Check due dates and monitoring status
 
