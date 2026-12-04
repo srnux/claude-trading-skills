@@ -132,6 +132,14 @@ Required sections for ★ guides:
 
 See `docs/README.md` for frontmatter format, badge syntax, and complete checklist.
 
+### Data-source evals
+
+`scripts/evals/data_source_eval.py` runs live evals of the market-data sources (Tauric, Alpaca,
+FMP) whose verdicts order the routing chains. It runs by hand, never in CI. Subcommands: `e1`,
+`e4`, `e4-score`, `e5`, `snapshot`, `e2-score`. Every live run has a call budget (`--max-calls`,
+default 600) and writes a report under `reports/`; snapshots go to the git-ignored
+`evals-data/snapshots/`. See [`docs/dev/data-source-evals.md`](docs/dev/data-source-evals.md).
+
 ### Packaging Skills for Distribution
 
 Skills are packaged as ZIP files for Claude web app users:

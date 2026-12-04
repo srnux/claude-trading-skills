@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Live eval runner for the market-data sources (Tauric, Alpaca, FMP).
 
-Subcommands are stubs until their tasks land: e1, e4, e4-score, e5, snapshot, e2-score.
+Subcommands: e1, e4, e4-score, e5, snapshot, e2-score.
 """
 
 from __future__ import annotations
@@ -150,6 +150,44 @@ def _run_e5(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_snapshot(args: argparse.Namespace) -> int:
+    from datetime import datetime, timezone
+
+    from scripts.evals import snapshots
+    from scripts.evals._sources import CallBudget, build_sources, load_config
+
+    cfg = load_config()["e2"]
+    budget = CallBudget(args.max_calls)
+    sources = build_sources(budget)
+    result = snapshots.run_snapshot(
+        sources, args.what, cfg, args.out_dir, datetime.now(timezone.utc), budget
+    )
+    for kind, path in result["paths"].items():
+        print(f"{kind}: {result['counts'][kind]} lines -> {path}")
+    for note in result["notes"] + sources.notes:
+        print(f"note: {note}", file=sys.stderr)
+    print(f"budget: {budget.used} of {budget.max_calls} calls")
+    return 0 if result["counts"] else 1
+
+
+def _run_e2_score(args: argparse.Namespace) -> int:
+    from scripts.evals import snapshots
+    from scripts.evals._report import write_report
+    from scripts.evals._sources import load_config
+
+    paths = snapshots.expand_glob(args.glob)
+    if not paths:
+        print(f"e2-score: no snapshot files match {args.glob}", file=sys.stderr)
+        return 1
+    cfg = load_config()["e2"]
+    result = snapshots.score_e2(paths, cfg["stale_after_seconds"], list(cfg["symbols"]))
+    result["sources_used"] = ["snapshots"]
+    json_path, md_path = write_report("e2", result, snapshots.EXPLANATIONS, out_dir=args.out_dir)
+    print(f"report: {md_path}")
+    print(f"json: {json_path}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -175,6 +213,18 @@ def build_parser() -> argparse.ArgumentParser:
             p.set_defaults(func=_run_e4_score)
         if name == "e5":
             p.set_defaults(func=_run_e5)
+        if name == "snapshot":
+            p.add_argument(
+                "--what", choices=["quotes", "odds", "all"], default="all", help="what to save"
+            )
+            p.set_defaults(func=_run_snapshot, out_dir="evals-data/snapshots")
+        if name == "e2-score":
+            p.add_argument(
+                "--glob",
+                default="evals-data/snapshots/quotes/*.jsonl",
+                help="glob of quote snapshot files (default evals-data/snapshots/quotes/*.jsonl)",
+            )
+            p.set_defaults(func=_run_e2_score)
     return parser
 
 
