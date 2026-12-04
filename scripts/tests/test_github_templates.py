@@ -70,7 +70,8 @@ FMP_PACKAGE_DRIFT_COMMAND = (
     "--skill cot-contrarian-detector "
     "--skill value-dividend-screener "
     "--skill dividend-growth-pullback-screener "
-    "--skill kanchi-dividend-sop"
+    "--skill kanchi-dividend-sop "
+    "--skill swing-candidate-metrics"
 )
 
 

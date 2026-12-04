@@ -310,4 +310,18 @@ SKILLS: dict[str, SkillConfig] = {
         class_constants=(("STABLE_URL", '"https://financialmodelingprep.com/stable"'),),
         extensions=("dividend_stable",),
     ),
+    "swing-candidate-metrics": SkillConfig(
+        skill="swing-candidate-metrics",
+        title="FMP API Client for Swing Candidate Metrics",
+        family="A",
+        has_quote=True,
+        budget=False,
+        hist_days=365,
+        hist_return_list=False,
+        has_compat=False,
+        feature_lines=("- Batch quote support",),
+        class_constants=(),
+        extensions=("family_a_quote",),
+        batch_days=260,
+    ),
 }

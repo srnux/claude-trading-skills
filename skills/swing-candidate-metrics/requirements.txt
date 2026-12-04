@@ -1,0 +1,4 @@
+# Runtime dependencies for standalone .skill installs (issue #330).
+# Verified by scripts/check_skill_deps.py.
+requests>=2.31.0
+yfinance>=0.2.40  # optional: only non-US holdings (.DE/.CO, eu_bars route) need it; they are left out of the correlation with a note when absent
