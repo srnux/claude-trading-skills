@@ -25,6 +25,7 @@ from _tauric_data import TauricError  # noqa: E402
 ALPACA_BATCH = 50
 STOP_KINDS = {"quota", "rate_limited", "not_configured"}
 MIN_SYMBOLS = 10  # default; config e1.min_symbols overrides
+SHORT_HISTORY_BELOW = 0.9  # compared rows under this share of FMP rows: short history
 EDGE_SLACK = 5  # sessions at either window edge that may be missing without counting
 MIN_SESSIONS = 20
 NO_ADJ = "not comparable (no FMP adjClose)"
@@ -154,8 +155,12 @@ def _is_fmp_reference(raw, rows: list[dict], route_source) -> bool:
 
 
 def _long_enough(cmp: dict, thresholds: dict) -> bool:
-    """Compared rows must cover the FMP rows (less the edge slack) to within missing_share."""
-    return cmp["n"] > 0 and cmp["n"] >= (1 - thresholds["missing_share"]) * cmp["expected"]
+    """False (short history) only when compared rows are under 90% of the FMP rows.
+
+    Smaller gaps stay compared; each missing FMP date counts toward missing_share, which fails
+    the verdict above the missing_share threshold.
+    """
+    return cmp["n"] > 0 and cmp["n"] >= SHORT_HISTORY_BELOW * cmp["expected"]
 
 
 def _compare(a: list[dict], b: list[dict], close_field_b: str, thresholds: dict) -> dict:
