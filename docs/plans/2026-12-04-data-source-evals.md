@@ -32,7 +32,7 @@ The sources are the vendored clients of `skills/swing-candidate-metrics/scripts/
 - **D1. Basis-matched comparisons instead of un-adjusting Tauric.** The spec un-adjusts Tauric closes via `corporate-actions`. The Tauric client has no corporate-actions method, and adding one means a template change across 18 clients. E1 instead compares each pair **on the same basis**:
   - Tauric close (split and dividend adjusted) against FMP `adjClose`.
   - Alpaca close (split only) against FMP `close`.
-  
+
   FMP is the reference in both pairs. Volumes are compared Alpaca against FMP, and Tauric against FMP. If FMP rows carry no `adjClose`, the Tauric pair is reported as `not comparable (no FMP adjClose)`.
 - **D2. E2 measures price error against the latest trade, not timestamp lag.** The Alpaca route builds its quotes from daily bars, so it has no meaningful quote time. For each snapshot, the reference is Alpaca's latest trade (`/v2/stocks/trades/latest`). E2 records the absolute price difference in bp for the Tauric quote and for the Alpaca-route quote. Tauric's `stale` flag counts as correct when it equals `age > 900 s`, judged only inside the regular session (09:30–16:00 ET). Here "age" is the latest trade's timestamp minus Tauric's `price_time`.
   - **Rule:** Tauric stays first in `quotes` if its median price error is ≤ the Alpaca route's and its stale flag is correct ≥ 99% of the time.
@@ -293,7 +293,7 @@ Close pairs follow D1. Volume uses the same pairs on `volume`.
     - `trade_price`, `trade_time` (Alpaca latest trade);
     - `tauric_price`, `tauric_time` (raw `price_time`), `tauric_stale`, `tauric_age_s`, `tauric_has_mcap`;
     - `alpaca_route_price` (from `sources.alpaca.quotes`).
-    
+
     Raw Tauric quotes come from `sources.tauric._call("POST", "/v1/quotes", body=...)`. This is an eval-only private call, because `quotes()` drops `price_time`, and the call site carries a comment.
   - `odds_snapshot(event_odds, now_utc, budget) -> list[dict]`. One line per market per topic: `ts`, `topic`, `source`, `question`, `outcome`, `price`, `volume_usd`, `close_time`, `illiquid`, `url`. A topic with unavailable sources still writes one line `{"topic", "source", "unavailable": true, "note"}`.
   - `append_jsonl(lines, out_dir, kind, now_utc) -> str`. Writes `<out_dir>/<kind>/<YYYY-MM-DD>.jsonl` and creates directories.
