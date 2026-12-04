@@ -49,7 +49,7 @@ it as a safety stop, not as an exact bill.
 - Decides: whether Tauric stays first in the `quotes` chain. Rule (plan decision D2): Tauric's
   median price error is no larger than the Alpaca route's, and its stale flag is right on at
   least 99% of regular-session lines.
-- Needs at least 5 distinct regular-session days, and on each counted day every configured symbol
+- Needs a configured symbol list (none gives "no symbol list configured") and at least 5 distinct regular-session days, and on each counted day every configured symbol
   must have a usable line. Fewer days gives "need 5 sessions"; missing symbols give "incomplete
   coverage". Both are NOT CHECKED, not a pass.
 - Only regular-session lines (weekdays 09:30-16:00 New York) are scored. A market holiday is
@@ -92,10 +92,13 @@ it as a safety stop, not as an exact bill.
 
 ## E11 - prediction-market odds (capture only)
 
-- `snapshot --what odds` saves one line per market per topic (question, outcome, price, volume,
-  close time, source, illiquid flag, url). A topic whose source could not be reached gets one
-  line with `unavailable: true`. Scoring (Brier score, comparison with ZQ futures) is not in this
-  runner, because it needs resolved markets, which takes months.
+- `snapshot --what odds` saves one line per outcome of each market per topic, so a binary
+  market gives a "Yes" line and a "No" line, each with its own price. Fields: topic, source,
+  question, rules (the resolution wording), outcome, price, volume, close time, illiquid flag,
+  url, fetched_at and `market_key` (source plus url, or source plus question when there is no url;
+  scoring groups a market's outcome lines by it). A topic whose source could not be reached gets
+  one line with `unavailable: true`. Scoring (Brier score, comparison with ZQ futures) is not in
+  this runner, because it needs resolved markets, which takes months.
 - Keys: none (public APIs). Calls: one budget unit per topic.
 
 ## Snapshot schedule (Windows Task Scheduler)
