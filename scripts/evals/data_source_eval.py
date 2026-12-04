@@ -127,6 +127,29 @@ def _run_e4_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_e5(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from scripts.evals import e5_news
+    from scripts.evals._report import write_report
+    from scripts.evals._sources import CallBudget, build_sources, load_config
+
+    cfg = dict(load_config()["e5"])
+    tickers = {str(k): list(v or []) for k, v in cfg["tickers"].items()}
+    budget = CallBudget(args.max_calls)
+    result = e5_news.run_e5(build_sources(budget), tickers, cfg, budget)
+    json_path, md_path = write_report("e5", result, e5_news.EXPLANATIONS, out_dir=args.out_dir)
+    sheet = Path(md_path).with_name(Path(md_path).name.replace("_e5_", "_e5_judge_"))
+    sheet.write_text(
+        e5_news.judge_sheet(result["results"], cfg["judge_sample_share"], cfg["seed"]),
+        encoding="utf-8",
+    )
+    print(f"report: {md_path}")
+    print(f"json: {json_path}")
+    print(f"judging sheet: {sheet}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -150,6 +173,8 @@ def build_parser() -> argparse.ArgumentParser:
                 help="glob of E4 report JSON files (default reports/data_source_eval_e4_*.json)",
             )
             p.set_defaults(func=_run_e4_score)
+        if name == "e5":
+            p.set_defaults(func=_run_e5)
     return parser
 
 
