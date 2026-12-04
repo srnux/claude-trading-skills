@@ -42,7 +42,7 @@
     "vol_20d": 24.1
   },
   "correlation": {
-    "basis": "returns",
+    "basis": "daily simple returns of returns-chain (dividend-adjusted) bars",
     "candidates": [
       "EXMPL"
     ],
@@ -93,7 +93,7 @@
     "holdings": [
       {
         "name": "Fictional Holding A",
-        "symbol": "HOLDA"
+        "ticker": "HOLDA"
       }
     ],
     "notes": [
