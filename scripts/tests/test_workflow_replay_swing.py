@@ -432,6 +432,8 @@ def test_required_only_skips_candidate_metrics(tmp_path: Path) -> None:
         (lambda m: m["market_events"].__setitem__("context_only", False), "context_only"),
         (lambda m: m["EXMPL"].pop("var95"), "missing fields"),
         (lambda m: m["EXMPL"].__setitem__("verdict", "GO"), "gate verdict"),
+        (lambda m: m["EXMPL"].__setitem__("var95", -2.6), "positive loss"),
+        (lambda m: m["EXMPL"].__setitem__("es95", 1.0), "es95 .* below var95"),
     ],
 )
 def test_candidate_metrics_contract_violations_halt(tmp_path: Path, mutate, message: str) -> None:
@@ -452,3 +454,9 @@ def test_candidate_metrics_contract_violations_halt(tmp_path: Path, mutate, mess
         )
 
     assert not (tmp_path / "published").exists()
+
+
+def test_candidate_metrics_fixture_states_var_and_es_as_positive_losses() -> None:
+    metrics = json.loads((SPEC.parent / "replay-inputs/candidate-metrics.json").read_text())
+    assert metrics["EXMPL"]["var95"] > 0
+    assert metrics["EXMPL"]["es95"] >= metrics["EXMPL"]["var95"]

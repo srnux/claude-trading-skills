@@ -83,8 +83,10 @@ note "news was not searched" (that is not "no catalyst").
 
 From the metrics JSON:
 
-- `var95` and `es95` (one day, historical 95%) and, if the planned size is known, the
-  one-day loss at VaR on that size (computed in a shown line), with EUR.
+- `var95` and `es95`, each a positive % loss (one-day, historical 95%): 2.6 means a 2.6%
+  one-day loss, and `es95` is at least `var95`. If the planned size is known, the one-day
+  loss at VaR on that size is position value × `var95` / 100, a positive amount (computed
+  in a shown line), with EUR.
 - `max_drawdown` (`depth`, `peak_date`, `trough_date`, `recovered_date`): the loss a holder
   actually sat through, and whether it recovered.
 - `vol_20d` against `vol_1y`: volatility rising into the entry is a warning.
@@ -140,7 +142,7 @@ Return Markdown to the lead, under 60 lines:
 
 | Risk | Figure | Window | Citation | Changes the decision? |
 |---|---|---|---|---|
-| 1-day VaR95 / ES95 | ...% / ...% | ... | ... | ... |
+| 1-day VaR95 / ES95 (positive % loss) | ...% / ...% | ... | ... | ... |
 | Max drawdown | ...%, peak .. trough .., recovered .. | ... | ... | ... |
 | Vol 20d vs 1y | ... | ... | ... | ... |
 | Stop vs ATR / sigma over hold | ... | ... | ... | ... |

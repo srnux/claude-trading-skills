@@ -31,7 +31,7 @@ the script keeps FMP out of the bar and quote chains.
 | `atr_pct` | % | `atr14` ÷ `last_close` × 100. |
 | `vol_1y` | % a year | Annualised volatility of daily returns over the fetched year. |
 | `vol_20d` | % a year | Annualised volatility of the last 20 daily returns. |
-| `var95`, `es95` | % a day | Historical 95% value at risk and expected shortfall of one day (needs ≥ 100 returns). |
+| `var95`, `es95` | positive % loss (one-day, historical 95%) | Historical 95% value at risk and expected shortfall of one day, stated as positive losses (2.6 means a 2.6% one-day loss; `es95` ≥ `var95`; needs ≥ 100 returns). |
 | `max_drawdown` | object | `depth` (%), `peak_date`, `trough_date`, `recovered_date`. |
 | `calmar` | ratio | Annualised return ÷ max drawdown depth. |
 | `beta`, `beta_se` | ratio | Beta vs SPY and its standard error (needs ≥ 60 shared returns). |
