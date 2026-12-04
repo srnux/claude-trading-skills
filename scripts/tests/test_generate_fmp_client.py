@@ -136,7 +136,9 @@ def test_family_a_has_quote_no_budget(gen):
         assert "max_api_calls" not in out
         assert "budget_remaining" not in out
         assert (
-            "def get_historical_prices(self, symbol: str, days: int = 365) -> Optional[dict]" in out
+            "def get_historical_prices(\n"
+            '        self, symbol: str, days: int = 365, purpose: str = "levels"\n'
+            "    ) -> Optional[dict]" in out
         )
 
 
@@ -154,11 +156,16 @@ def test_hist_return_type_per_skill(gen):
     skills = _skills(gen)
     earnings = gen.render_fmp_client(skills["earnings-trade-analyzer"])
     assert (
-        "def get_historical_prices(self, symbol: str, days: int = 250) -> Optional[list[dict]]"
-        in earnings
+        "def get_historical_prices(\n"
+        '        self, symbol: str, days: int = 250, purpose: str = "levels"\n'
+        "    ) -> Optional[list[dict]]" in earnings
     )
     pead = gen.render_fmp_client(skills["pead-screener"])
-    assert "def get_historical_prices(self, symbol: str, days: int = 90) -> Optional[dict]" in pead
+    assert (
+        "def get_historical_prices(\n"
+        '        self, symbol: str, days: int = 90, purpose: str = "levels"\n'
+        "    ) -> Optional[dict]" in pead
+    )
 
 
 def test_us_exchanges_only_for_earnings(gen):
@@ -192,7 +199,9 @@ def test_special_templates_preserve_public_surface(gen):
     for needle in (
         "def get_income_statement(",
         "def get_quote(self, symbols: str)",
-        "def get_historical_prices(self, symbol: str, days: int = 365)",
+        "def get_historical_prices(\n"
+        '        self, symbol: str, days: int = 365, purpose: str = "levels"\n'
+        "    ) -> Optional[dict]",
         "def get_profile(self, symbol: str)",
         "def get_institutional_holders(self, symbol: str)",
         "def calculate_ema(self, prices: list[float], period: int = 50)",
@@ -206,9 +215,13 @@ def test_special_templates_preserve_public_surface(gen):
     macro = gen.render_fmp_client(skills["macro-regime-detector"])
     for needle in (
         "def _has_usable_history(data) -> bool:",
-        "def get_historical_prices(self, symbol: str, days: int = 600)",
+        "def get_historical_prices(\n"
+        '        self, symbol: str, days: int = 600, purpose: str = "levels"\n'
+        "    ) -> Optional[dict]",
         "def _get_from_yfinance(self, symbol: str, days: int)",
-        "def get_batch_historical(self, symbols: list[str], days: int = 600)",
+        "def get_batch_historical(\n"
+        '        self, symbols: list[str], days: int = 600, purpose: str = "levels"\n'
+        "    ) -> dict[str, list[dict]]",
         "def get_treasury_rates(self, days: int = 600)",
         '"api_calls_made": self.api_calls_made',
     ):
@@ -219,10 +232,14 @@ def test_special_templates_preserve_public_surface(gen):
         "def _has_usable_history(data) -> bool:",
         "def get_quote(self, symbols: str)",
         "def _get_quote_from_yfinance(self, symbol: str)",
-        "def get_historical_prices(self, symbol: str, days: int = 365)",
+        "def get_historical_prices(\n"
+        '        self, symbol: str, days: int = 365, purpose: str = "levels"\n'
+        "    ) -> Optional[dict]",
         "def _get_hist_from_yfinance(self, symbol: str, days: int)",
         "def get_batch_quotes(self, symbols: list[str])",
-        "def get_batch_historical(self, symbols: list[str], days: int = 50)",
+        "def get_batch_historical(\n"
+        '        self, symbols: list[str], days: int = 50, purpose: str = "levels"\n'
+        "    ) -> dict[str, list[dict]]",
         "def calculate_ema(self, prices: list[float], period: int)",
         "def calculate_sma(self, prices: list[float], period: int)",
         "def get_vix_term_structure(self)",
