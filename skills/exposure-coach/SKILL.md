@@ -159,7 +159,7 @@ Both sources are shown side by side (there is no fallback between them), markets
 topic's volume floor show "illiquid" instead of a price, and USD volumes are followed by their
 EUR value (`--eurusd RATE` pins the rate, `--no-eur` shows USD only). The topic queries live in
 `config/event-odds/topics.yaml` and are embedded in `scripts/_event_odds.py` (vendored; edit the
-source and run `python3 scripts/sync_event_odds.py`).
+source in the repository and run its `sync_event_odds.py` script).
 
 ## Resources
 
