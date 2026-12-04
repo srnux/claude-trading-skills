@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET_PROVIDERS = ("fmp", "finviz", "alpaca")
+TARGET_PROVIDERS = ("fmp", "finviz", "alpaca", "tauric")
 VALID_REQUIREMENTS = {"required", "recommended", "optional", "not_required"}
 WEEKLY_TRADE_STRATEGY = "Weekly Trade Strategy"
 
@@ -34,7 +34,7 @@ class LocaleSpec:
     category_end: str
     api_heading: str
     category_header: tuple[str, str, str]
-    api_header: tuple[str, str, str, str]
+    api_header: tuple[str, str, str, str, str]
     count_pattern: re.Pattern[str]
     api_values: dict[str, str]
     missing_api_value: str
@@ -47,7 +47,7 @@ LOCALES = (
         category_end="## Which Skill Should I Use?",
         api_heading="## API Requirements Matrix",
         category_header=("Skill", "Description", "API Requirements"),
-        api_header=("Skill", "FMP", "FINVIZ Elite", "Alpaca"),
+        api_header=("Skill", "FMP", "FINVIZ Elite", "Alpaca", "Tauric"),
         count_pattern=re.compile(r"\ball\s+(\d+)\s+Claude Trading Skills\b"),
         api_values={
             "required": "Required",
@@ -63,7 +63,7 @@ LOCALES = (
         category_end="## どのスキルを使うべき？",
         api_heading="## API要件マトリクス",
         category_header=("スキル", "説明", "API要件"),
-        api_header=("スキル", "FMP", "FINVIZ Elite", "Alpaca"),
+        api_header=("スキル", "FMP", "FINVIZ Elite", "Alpaca", "Tauric"),
         count_pattern=re.compile(r"全\s*(\d+)\s*個のClaude Trading Skills"),
         api_values={
             "required": "必須",

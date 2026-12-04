@@ -330,86 +330,86 @@ Advanced satellite: one long day trade from the scan to flat by the close, on fr
 
 ## API Requirements Matrix
 
-| Skill | FMP | FINVIZ Elite | Alpaca |
-|-------|-----|--------------|--------|
-| Backtest Expert | -- | -- | -- |
-| Breadth Chart Analyst | -- | -- | -- |
-| Breakout Trade Planner | -- | -- | -- |
-| CANSLIM Screener | Required | -- | -- |
-| Contrarian Setup Gate | -- | -- | -- |
-| COT Contrarian Detector | Required | -- | -- |
-| Crypto Regime Analyzer | -- | -- | -- |
-| Data Quality Checker | -- | -- | -- |
-| Dividend Growth Pullback Screener | Required | Recommended | -- |
-| Downtrend Duration Analyzer | -- | -- | -- |
-| Drawdown Circuit Breaker | -- | -- | -- |
-| Dual Axis Skill Reviewer | -- | -- | -- |
-| Earnings Calendar | Required | -- | -- |
-| Earnings Trade Analyzer | Required | -- | -- |
-| Economic Calendar Fetcher | Required | -- | -- |
-| FXMacroData Calendar | -- | -- | -- |
-| Edge Candidate Agent | Optional | -- | -- |
-| Edge Concept Synthesizer | -- | -- | -- |
-| Edge Hint Extractor | -- | -- | -- |
-| Edge Pipeline Orchestrator | -- | -- | -- |
-| Edge Signal Aggregator | -- | -- | -- |
-| Edge Strategy Designer | -- | -- | -- |
-| Edge Strategy Reviewer | -- | -- | -- |
-| Exposure Coach | -- | -- | -- |
-| Finviz Screener | -- | Optional | -- |
-| FTD Detector | Required | -- | -- |
-| Futures Position Sizer | -- | -- | -- |
-| IBD Distribution Day Monitor | Required | -- | -- |
-| Institutional Flow Tracker | Required | -- | -- |
-| Intraday Alerts | -- | -- | -- |
-| Intraday Entry Timer | -- | -- | -- |
-| Intraday Exit Planner | -- | -- | -- |
-| Intraday Scanner | -- | -- | -- |
-| Intraday Time Machine | -- | -- | -- |
-| Kanchi Dividend Review Monitor | Recommended | -- | -- |
-| Kanchi Dividend SOP | Recommended | -- | -- |
-| Kanchi Dividend US Tax Accounting | -- | -- | -- |
-| Macro Regime Detector | Optional | -- | -- |
-| manifoldbt Backtester | -- | -- | -- |
-| Market Breadth Analyzer | -- | -- | -- |
-| Market Environment Analysis | -- | -- | -- |
-| Market News Analyst | -- | -- | -- |
-| Market Top Detector | -- | -- | -- |
-| MT5 Robot Tester | -- | -- | -- |
-| News Reaction Failure Analyzer | Required | -- | -- |
-| Options Strategy Advisor | Optional | -- | -- |
-| Pair Trade Screener | Required | -- | -- |
-| Parabolic Short Trade Planner | Required | -- | Optional |
-| PEAD Screener | Required | -- | -- |
-| Portfolio Manager | -- | -- | Required |
-| Position Sizer | -- | -- | -- |
-| Pre-Trade Discipline Gate | -- | -- | -- |
-| Residual Edge Analyzer | -- | -- | -- |
-| Scenario Analyzer | -- | -- | -- |
-| Sector Analyst | -- | -- | -- |
-| Signal Postmortem | -- | -- | -- |
-| Skill Designer | -- | -- | -- |
-| Skill Idea Miner | -- | -- | -- |
-| Skill Integration Tester | -- | -- | -- |
-| Stanley Druckenmiller Investment | -- | -- | -- |
-| Stockbee 20% Study | Required | -- | -- |
-| Stockbee Episodic Pivot Analyzer | Optional | -- | -- |
-| Stockbee Exhaustion Hammer Screener | Required | -- | -- |
-| Stockbee Momentum Burst Screener | Required | -- | -- |
-| Stockbee Setup Fluency Trainer | Optional | -- | -- |
-| Strategy Pivot Designer | -- | -- | -- |
-| Technical Analyst | Optional | -- | -- |
-| Theme Detector | Optional | Recommended | -- |
-| Trade Hypothesis Ideator | -- | -- | -- |
-| Trade Performance Coach | -- | -- | -- |
-| Trader Memory Core | Optional | -- | -- |
-| Trading Skills Navigator | -- | -- | -- |
-| Uptrend Analyzer | -- | -- | -- |
-| US Market Bubble Detector | -- | -- | -- |
-| US Stock Analysis | -- | -- | -- |
-| US Undervalued Growth Screener | Recommended | -- | -- |
-| Value Dividend Screener | Required | Recommended | -- |
-| VCP Screener | Required | -- | -- |
-| Weekly Performance Digest | -- | -- | -- |
+| Skill | FMP | FINVIZ Elite | Alpaca | Tauric |
+|-------|-----|--------------|--------|--------|
+| Backtest Expert | -- | -- | -- | -- |
+| Breadth Chart Analyst | -- | -- | -- | -- |
+| Breakout Trade Planner | -- | -- | -- | -- |
+| CANSLIM Screener | Required | -- | -- | Optional |
+| Contrarian Setup Gate | -- | -- | -- | -- |
+| COT Contrarian Detector | Required | -- | -- | Optional |
+| Crypto Regime Analyzer | -- | -- | -- | -- |
+| Data Quality Checker | -- | -- | -- | -- |
+| Dividend Growth Pullback Screener | Required | Recommended | -- | Optional |
+| Downtrend Duration Analyzer | -- | -- | -- | -- |
+| Drawdown Circuit Breaker | -- | -- | -- | -- |
+| Dual Axis Skill Reviewer | -- | -- | -- | -- |
+| Earnings Calendar | Required | -- | -- | Optional |
+| Earnings Trade Analyzer | Required | -- | -- | Optional |
+| Economic Calendar Fetcher | Required | -- | -- | Optional |
+| FXMacroData Calendar | -- | -- | -- | -- |
+| Edge Candidate Agent | Optional | -- | -- | -- |
+| Edge Concept Synthesizer | -- | -- | -- | -- |
+| Edge Hint Extractor | -- | -- | -- | -- |
+| Edge Pipeline Orchestrator | -- | -- | -- | -- |
+| Edge Signal Aggregator | -- | -- | -- | -- |
+| Edge Strategy Designer | -- | -- | -- | -- |
+| Edge Strategy Reviewer | -- | -- | -- | -- |
+| Exposure Coach | -- | -- | -- | -- |
+| Finviz Screener | -- | Optional | -- | -- |
+| FTD Detector | Required | -- | -- | Optional |
+| Futures Position Sizer | -- | -- | -- | -- |
+| IBD Distribution Day Monitor | Required | -- | -- | Optional |
+| Institutional Flow Tracker | Required | -- | -- | Optional |
+| Intraday Alerts | -- | -- | -- | -- |
+| Intraday Entry Timer | -- | -- | -- | -- |
+| Intraday Exit Planner | -- | -- | -- | -- |
+| Intraday Scanner | -- | -- | -- | -- |
+| Intraday Time Machine | -- | -- | -- | -- |
+| Kanchi Dividend Review Monitor | Recommended | -- | -- | -- |
+| Kanchi Dividend SOP | Recommended | -- | -- | Optional |
+| Kanchi Dividend US Tax Accounting | -- | -- | -- | -- |
+| Macro Regime Detector | Optional | -- | -- | Optional |
+| manifoldbt Backtester | -- | -- | -- | -- |
+| Market Breadth Analyzer | -- | -- | -- | -- |
+| Market Environment Analysis | -- | -- | -- | -- |
+| Market News Analyst | -- | -- | -- | -- |
+| Market Top Detector | -- | -- | -- | Optional |
+| MT5 Robot Tester | -- | -- | -- | -- |
+| News Reaction Failure Analyzer | Required | -- | -- | -- |
+| Options Strategy Advisor | Optional | -- | -- | -- |
+| Pair Trade Screener | Required | -- | -- | -- |
+| Parabolic Short Trade Planner | Required | -- | Optional | Optional |
+| PEAD Screener | Required | -- | -- | Optional |
+| Portfolio Manager | -- | -- | Required | -- |
+| Position Sizer | -- | -- | -- | -- |
+| Pre-Trade Discipline Gate | -- | -- | -- | -- |
+| Residual Edge Analyzer | -- | -- | -- | -- |
+| Scenario Analyzer | -- | -- | -- | -- |
+| Sector Analyst | -- | -- | -- | -- |
+| Signal Postmortem | -- | -- | -- | -- |
+| Skill Designer | -- | -- | -- | -- |
+| Skill Idea Miner | -- | -- | -- | -- |
+| Skill Integration Tester | -- | -- | -- | -- |
+| Stanley Druckenmiller Investment | -- | -- | -- | -- |
+| Stockbee 20% Study | Required | -- | -- | -- |
+| Stockbee Episodic Pivot Analyzer | Optional | -- | -- | -- |
+| Stockbee Exhaustion Hammer Screener | Required | -- | -- | -- |
+| Stockbee Momentum Burst Screener | Required | -- | -- | -- |
+| Stockbee Setup Fluency Trainer | Optional | -- | -- | -- |
+| Strategy Pivot Designer | -- | -- | -- | -- |
+| Technical Analyst | Optional | -- | -- | -- |
+| Theme Detector | Optional | Recommended | -- | -- |
+| Trade Hypothesis Ideator | -- | -- | -- | -- |
+| Trade Performance Coach | -- | -- | -- | -- |
+| Trader Memory Core | Optional | -- | -- | -- |
+| Trading Skills Navigator | -- | -- | -- | -- |
+| Uptrend Analyzer | -- | -- | -- | -- |
+| US Market Bubble Detector | -- | -- | -- | -- |
+| US Stock Analysis | -- | -- | -- | -- |
+| US Undervalued Growth Screener | Recommended | -- | -- | Optional |
+| Value Dividend Screener | Required | Recommended | -- | Optional |
+| VCP Screener | Required | -- | -- | Optional |
+| Weekly Performance Digest | -- | -- | -- | -- |
 
 "--" means not required. "Required" means the skill cannot run without that provider; "Recommended" means the provider is the preferred path but a fallback exists; "Optional" means it only enhances functionality.

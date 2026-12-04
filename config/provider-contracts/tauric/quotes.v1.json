@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "provider": "tauric",
+  "endpoint": "quotes",
+  "path": "/v1/quotes",
+  "query": {},
+  "method": "POST",
+  "body": {
+    "instruments": [
+      "security:LH"
+    ]
+  },
+  "response_shape": "object",
+  "contract_version": 1,
+  "recorded_on": "2026-12-04",
+  "recording": "live POST /v1/quotes answer recorded 2026-12-04; instrument trimmed, book and field_states removed",
+  "owners": [
+    "pead-screener",
+    "earnings-trade-analyzer",
+    "ibd-distribution-day-monitor",
+    "vcp-screener",
+    "parabolic-short-trade-planner",
+    "ftd-detector",
+    "canslim-screener",
+    "macro-regime-detector",
+    "market-top-detector",
+    "us-undervalued-growth-screener",
+    "earnings-calendar",
+    "economic-calendar-fetcher",
+    "institutional-flow-tracker",
+    "cot-contrarian-detector",
+    "value-dividend-screener",
+    "dividend-growth-pullback-screener",
+    "kanchi-dividend-sop"
+  ],
+  "tier_notes": "POST with up to 50 instruments per call; the answer is a current snapshot (recorded 2026-12-04), so only shapes are compared, never values.",
+  "required_fields": {
+    "data[].key": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "data[].price": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": false
+    },
+    "data[].stale": {
+      "types": [
+        "bool"
+      ],
+      "nullable": true
+    },
+    "data[].session_date": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    },
+    "data[].day.open": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].day.high": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].day.low": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].day.volume": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].previous_close.value": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].change.absolute": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].change.percent": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].range_52w.high": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].range_52w.low": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].market_cap": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].avg_volume": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "errors": {
+      "types": [
+        "list"
+      ],
+      "nullable": false
+    }
+  },
+  "optional_fields": [
+    "object",
+    "next_cursor",
+    "data[].instrument",
+    "data[].price_basis",
+    "data[].price_time",
+    "data[].market_state",
+    "data[].shares_outstanding"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "LH quote must never be empty"
+  },
+  "fixture_file": "fixtures/quotes.json"
+}

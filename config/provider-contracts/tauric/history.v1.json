@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "provider": "tauric",
+  "endpoint": "history",
+  "path": "/v1/securities/LH/history",
+  "query": {
+    "interval": "1d",
+    "start": "2026-11-02",
+    "end": "2026-12-02"
+  },
+  "method": "GET",
+  "response_shape": "object",
+  "contract_version": 1,
+  "recorded_on": "2026-12-04",
+  "recording": "live /v1/securities/LH/history answer (window 2026-11-02..2026-12-02); instrument trimmed to key/name/currency/venue, freshness trimmed, data cut to 3 bars",
+  "owners": [
+    "pead-screener",
+    "earnings-trade-analyzer",
+    "ibd-distribution-day-monitor",
+    "vcp-screener",
+    "parabolic-short-trade-planner",
+    "ftd-detector",
+    "canslim-screener",
+    "macro-regime-detector",
+    "market-top-detector",
+    "us-undervalued-growth-screener",
+    "earnings-calendar",
+    "economic-calendar-fetcher",
+    "institutional-flow-tracker",
+    "cot-contrarian-detector",
+    "value-dividend-screener",
+    "dividend-growth-pullback-screener",
+    "kanchi-dividend-sop"
+  ],
+  "tier_notes": "Bars are split- and dividend-adjusted (price_basis split_dividend_adjusted); one window serves at most 366 days; coverage.continue_end is null once a window reaches its start. The probe window is fixed so the answer stays comparable.",
+  "required_fields": {
+    "price_basis": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "coverage.complete": {
+      "types": [
+        "bool"
+      ],
+      "nullable": true
+    },
+    "coverage.history_from": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    },
+    "coverage.continue_end": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    },
+    "coverage.missing": {
+      "types": [
+        "list"
+      ],
+      "nullable": false
+    },
+    "data[].date": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "data[].open": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].high": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].low": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].close": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].volume": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "data[].status": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    }
+  },
+  "optional_fields": [
+    "instrument",
+    "interval",
+    "freshness",
+    "coverage.from",
+    "coverage.through",
+    "coverage.requested"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "LH history must never be empty"
+  },
+  "fixture_file": "fixtures/history.json"
+}

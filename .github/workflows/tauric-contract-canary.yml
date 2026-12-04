@@ -1,0 +1,91 @@
+name: Tauric contract canary
+
+# Weekly live probe of the Tauric endpoints covered by config/provider-contracts/tauric/
+# (history, quotes, calendar, analyst, news-search), scored against the recorded contracts.
+# Same report-only policy as the FMP canary (fmp-contract-canary.yml): drift is shown in
+# the step summary and as annotations but does not fail the run.
+#
+# Unlike the FMP canary, a missing TAURIC_API_KEY secret is NOT an error: Tauric is an
+# optional data source, so the job skips cleanly with a notice until the secret is added.
+# Add a repository secret named TAURIC_API_KEY to switch the probe on.
+
+on:
+  schedule:
+    - cron: "30 12 * * 1" # weekly, Monday 12:30 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    name: Live Tauric contract probe (report-only)
+    if: github.repository == 'tradermonty/claude-trading-skills'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Decide whether the live canary can run
+        id: gate
+        env:
+          TAURIC_API_KEY: ${{ secrets.TAURIC_API_KEY }}
+        run: |
+          if [ -n "$TAURIC_API_KEY" ]; then
+            echo "run_canary=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "run_canary=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Tauric canary skipped::TAURIC_API_KEY secret is not set; no live probe ran"
+          {
+            echo "## Tauric contract canary: skipped"
+            echo
+            echo "The TAURIC_API_KEY repository secret is not set, so no live probe ran."
+            echo "Tauric is an optional data source; add the secret to enable this weekly check."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.run_canary == 'true'
+
+      - name: Set up Python 3.11
+        if: steps.gate.outputs.run_canary == 'true'
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        if: steps.gate.outputs.run_canary == 'true'
+        uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+        with:
+          version: "0.12.10"
+
+      - name: Sync locked project environment
+        if: steps.gate.outputs.run_canary == 'true'
+        run: |
+          uv sync --locked --no-install-project --extra dev --extra ci
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Run canary
+        if: steps.gate.outputs.run_canary == 'true'
+        env:
+          TAURIC_API_KEY: ${{ secrets.TAURIC_API_KEY }}
+        run: |
+          python3 scripts/check_provider_contracts.py canary --provider tauric \
+            --report reports/tauric-canary-report.json
+
+      - name: Summarize canary report
+        if: always() && steps.gate.outputs.run_canary == 'true'
+        # Stdlib-only subcommand: runs with plain python3 even if the uv sync failed.
+        run: |
+          python3 scripts/check_provider_contracts.py summarize \
+            --report reports/tauric-canary-report.json \
+            --summary-file "$GITHUB_STEP_SUMMARY" \
+            --github \
+            || echo "::error title=Tauric canary summarize failed::see job log"
+
+      - name: Upload canary report
+        if: always() && steps.gate.outputs.run_canary == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tauric-canary-report
+          path: reports/tauric-canary-report.json
+          if-no-files-found: warn
+          retention-days: 30

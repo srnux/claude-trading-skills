@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "provider": "tauric",
+  "endpoint": "news-search",
+  "path": "/v1/news/search",
+  "query": {
+    "q": "Labcorp",
+    "limit": 3
+  },
+  "method": "GET",
+  "response_shape": "object",
+  "contract_version": 1,
+  "recorded_on": "2026-12-04",
+  "recording": "live /v1/news/search?q=Labcorp answer recorded 2026-12-04; two articles, annotations and body fields removed",
+  "owners": [
+    "pead-screener",
+    "earnings-trade-analyzer",
+    "ibd-distribution-day-monitor",
+    "vcp-screener",
+    "parabolic-short-trade-planner",
+    "ftd-detector",
+    "canslim-screener",
+    "macro-regime-detector",
+    "market-top-detector",
+    "us-undervalued-growth-screener",
+    "earnings-calendar",
+    "economic-calendar-fetcher",
+    "institutional-flow-tracker",
+    "cot-contrarian-detector",
+    "value-dividend-screener",
+    "dividend-growth-pullback-screener",
+    "kanchi-dividend-sop"
+  ],
+  "tier_notes": "Queried by company name, never by the bare ticker (a symbol search collides: LH returns Lufthansa articles). Articles change daily, so only shapes are compared.",
+  "required_fields": {
+    "data[].article.id": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "data[].article.title": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "data[].article.publisher": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    },
+    "data[].article.url": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "data[].article.published_at": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    }
+  },
+  "optional_fields": [
+    "object",
+    "next_cursor",
+    "query"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "the Labcorp news search must never be empty"
+  },
+  "fixture_file": "fixtures/news-search.json"
+}

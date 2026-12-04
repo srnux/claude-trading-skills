@@ -1303,3 +1303,64 @@ class TestSkillFlagNavOrderAssignment:
             line.startswith("OK:") and "gamma-target.md matches" in line for line in check_lines
         )
         assert not any(line.startswith("DRIFT:") and "gamma-target" in line for line in check_lines)
+
+
+class TestTauricColumn:
+    def test_parse_api_requirements_reads_tauric_column_by_header(self, tmp_path):
+        claude_md = tmp_path / "CLAUDE.md"
+        claude_md.write_text(
+            textwrap.dedent("""\
+            #### API Requirements by Skill
+
+            | Skill | FMP API | FINVIZ Elite | Alpaca | Tauric | Notes |
+            |-------|---------|--------------|--------|--------|-------|
+            | **Test Skill** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Test notes |
+            """),
+            encoding="utf-8",
+        )
+        info = parse_api_requirements(claude_md)["test-skill"]
+        assert info["fmp"] == "✅ Required"
+        assert info["tauric"] == "🟡 Optional"
+        assert info["notes"] == "Test notes"
+
+    def test_catalog_rows_follow_the_tauric_column(self, tmp_path):
+        from generate_skill_docs import update_catalog_api_matrix
+
+        docs_dir = tmp_path / "docs"
+        for lang, heading, head, sep in (
+            (
+                "en",
+                "## API Requirements Matrix",
+                "| Skill | FMP | FINVIZ Elite | Alpaca | Tauric |",
+                "|---|---|---|---|---|",
+            ),
+            (
+                "ja",
+                "## API要件マトリクス",
+                "| スキル | FMP | FINVIZ Elite | Alpaca | Tauric |",
+                "|---|---|---|---|---|",
+            ),
+        ):
+            (docs_dir / lang).mkdir(parents=True)
+            (docs_dir / lang / "skill-catalog.md").write_text(
+                f"# C\n\n{heading}\n\n{head}\n{sep}\n| Old Skill | -- | -- | -- | -- |\n",
+                encoding="utf-8",
+            )
+        update_catalog_api_matrix(
+            docs_dir,
+            [
+                (
+                    "new-skill",
+                    {"frontmatter": {"name": "new-skill", "description": "x"}},
+                    {"fmp": "✅ Required", "finviz": "❌ Not used", "alpaca": "❌ Not used"},
+                )
+            ],
+        )
+        en_row = [
+            line
+            for line in (docs_dir / "en" / "skill-catalog.md")
+            .read_text(encoding="utf-8")
+            .splitlines()
+            if "New Skill" in line
+        ][0]
+        assert en_row == "| New Skill | Required | -- | -- | -- |"

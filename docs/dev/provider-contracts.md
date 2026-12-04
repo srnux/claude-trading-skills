@@ -1,4 +1,4 @@
-# Provider response contracts (FMP)
+# Provider response contracts (FMP and Tauric)
 
 Tracking: [Issue #332](https://github.com/tradermonty/claude-trading-skills/issues/332).
 
@@ -531,6 +531,38 @@ other consumer reason codes, and canary promotion remain outstanding. The
 scheduled canary remains report-only. Slice 2a (`company-screener` contract +
 its field-usage inventory) has landed; slice 2b is the consumer reason codes for
 the nine `company-screener` consumers.
+
+## Tauric contracts
+
+`config/provider-contracts/tauric/` holds five contracts for the Tauric data API
+(`https://api.tauric.ai`, `Authorization: Bearer <key>`): `history`, `quotes`, `calendar`,
+`analyst` and `news-search`, all recorded live for LH (Labcorp) and owned by the 17 skills
+that vendor `_tauric_data.py`. They follow the FMP layout with four additions, because Tauric
+answers are objects, not row lists:
+
+- `response_shape: "object"`: the answer is validated as one row.
+- Nested field paths in `required_fields`: `coverage.history_from`, and `data[].price` for
+  every element of a list (a missing key anywhere is `missing_required_field:<path>`).
+- `method` and `body` (default `GET`): `quotes` is a POST with
+  `{"instruments": ["security:LH"]}`.
+- `fixture_file`: the recorded answer lives in `fixtures/<endpoint>.json` (trimmed, under 50 KB,
+  no credentials; `check` rejects fixtures containing Bearer/authorization/key text).
+
+`history` is recorded for the fixed window 2026-11-02 to 2026-12-02. `quotes`, `calendar` and
+`analyst` are current answers recorded 2026-12-04, so the canary compares shapes, never values.
+`news-search` queries by company name (`q=Labcorp`), never the bare ticker: a symbol search
+collides (LH returns Lufthansa articles).
+
+The fields the vendored client reads are all contract-required: `price_basis`,
+`coverage.complete/history_from/continue_end/missing` and `data[].status` on history;
+`price`, `stale`, `market_cap`, `previous_close.value`, `range_52w` on quotes.
+
+Canary: `python3 scripts/check_provider_contracts.py canary --provider tauric` (key from
+`TAURIC_API_KEY`, sent only as a Bearer header; the default provider stays `fmp`, so the FMP
+canary never probes Tauric paths). `.github/workflows/tauric-contract-canary.yml` runs it weekly,
+report-only. Because Tauric is optional, an absent `TAURIC_API_KEY` secret skips the job with a
+notice (the FMP canary's red "not configured" state does not apply). Reports carry a `provider`
+field and the summary is labelled accordingly.
 
 ## Out of scope (this slice)
 

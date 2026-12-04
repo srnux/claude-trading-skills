@@ -69,6 +69,11 @@
           "id": "fmp",
           "requirement": "required",
           "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -106,6 +111,11 @@
         {
           "id": "fmp",
           "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
           "type": "market_data"
         }
       ],
@@ -181,6 +191,11 @@
           "id": "finviz",
           "requirement": "recommended",
           "type": "screener"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -262,6 +277,11 @@
           "id": "yfinance",
           "requirement": "optional",
           "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -282,6 +302,11 @@
           "id": "fmp",
           "requirement": "required",
           "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -300,6 +325,11 @@
         {
           "id": "fmp",
           "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
           "type": "market_data"
         }
       ],
@@ -494,6 +524,11 @@
           "id": "fmp",
           "requirement": "required",
           "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -553,6 +588,11 @@
           "id": "fmp",
           "requirement": "required",
           "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -572,6 +612,11 @@
         {
           "id": "fmp",
           "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
           "type": "market_data"
         }
       ],
@@ -742,6 +787,11 @@
           "id": "fmp",
           "requirement": "recommended",
           "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -783,6 +833,11 @@
         },
         {
           "id": "fmp",
+          "requirement": "optional",
+          "type": "market_data"
+        },
+        {
+          "id": "tauric",
           "requirement": "optional",
           "type": "market_data"
         }
@@ -890,6 +945,11 @@
           "id": "public_csv",
           "requirement": "required",
           "type": "web"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -1002,6 +1062,11 @@
           "id": "alpaca",
           "requirement": "optional",
           "type": "broker"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -1021,6 +1086,11 @@
         {
           "id": "fmp",
           "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
           "type": "market_data"
         }
       ],
@@ -1639,6 +1709,11 @@
           "id": "local_calculation",
           "requirement": "not_required",
           "type": "calculation"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -1664,6 +1739,11 @@
           "id": "finviz",
           "requirement": "recommended",
           "type": "screener"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {
@@ -1682,6 +1762,11 @@
         {
           "id": "fmp",
           "requirement": "required",
+          "type": "market_data"
+        },
+        {
+          "id": "tauric",
+          "requirement": "optional",
           "type": "market_data"
         }
       ],

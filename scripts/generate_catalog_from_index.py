@@ -223,7 +223,7 @@ API_MATRIX_CELL_BY_REQUIREMENT = {
 
 
 def _api_matrix_cell(skill: dict, integration_id: str) -> str:
-    """Render the cell for one paid-API column (FMP/FINVIZ/Alpaca)."""
+    """Render the cell for one paid-API column (FMP/FINVIZ/Alpaca/Tauric)."""
     entry = _find_integration(skill, integration_id)
     if entry is None:
         return "❌ Not used"
@@ -237,7 +237,7 @@ def _api_matrix_notes(skill: dict) -> str:
     Prefer the strongest paid-API integration's `note`. Otherwise list non-paid
     integration ids that explain the skill's data source (csv, image, web, etc.).
     """
-    paid_ids = ("fmp", "finviz", "alpaca")
+    paid_ids = ("fmp", "finviz", "alpaca", "tauric")
     # Prefer the highest-priority paid integration with a note.
     for iid in paid_ids:
         entry = _find_integration(skill, iid)
@@ -259,7 +259,7 @@ def _api_matrix_notes(skill: dict) -> str:
 def render_api_matrix(skills: list[dict]) -> str:
     """Render the CLAUDE.md API Requirements by Skill table.
 
-    Preserves the historical 3-column shape (FMP / FINVIZ / Alpaca + Notes) so
+    Keeps the historical FMP / FINVIZ / Alpaca columns, then Tauric, then Notes, so
     existing setup instructions still apply. Skills are sorted by display_name.
     """
     buf = io.StringIO()
@@ -268,8 +268,8 @@ def render_api_matrix(skills: list[dict]) -> str:
         "scripts/generate_catalog_from_index.py. Do not edit by hand — "
         "edit the index and re-run the generator. -->\n\n"
     )
-    buf.write("| Skill | FMP API | FINVIZ Elite | Alpaca | Notes |\n")
-    buf.write("|-------|---------|--------------|--------|-------|\n")
+    buf.write("| Skill | FMP API | FINVIZ Elite | Alpaca | Tauric | Notes |\n")
+    buf.write("|-------|---------|--------------|--------|--------|-------|\n")
     for s in sorted(skills, key=lambda x: x.get("display_name", x.get("id", ""))):
         # Skip deprecated skills from the user-facing API matrix.
         if s.get("status") == "deprecated":
@@ -278,9 +278,10 @@ def render_api_matrix(skills: list[dict]) -> str:
         fmp_cell = _api_matrix_cell(s, "fmp")
         finviz_cell = _api_matrix_cell(s, "finviz")
         alpaca_cell = _api_matrix_cell(s, "alpaca")
+        tauric_cell = _api_matrix_cell(s, "tauric")
         notes = _api_matrix_notes(s)
         buf.write(
-            f"| **{display_name}** | {fmp_cell} | {finviz_cell} | {alpaca_cell} | {notes} |\n"
+            f"| **{display_name}** | {fmp_cell} | {finviz_cell} | {alpaca_cell} | {tauric_cell} | {notes} |\n"
         )
     return buf.getvalue().rstrip("\n")
 

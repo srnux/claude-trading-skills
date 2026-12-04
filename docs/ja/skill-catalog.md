@@ -327,86 +327,86 @@ permalink: /ja/skill-catalog/
 
 ## API要件マトリクス
 
-| スキル | FMP | FINVIZ Elite | Alpaca |
-|-------|-----|--------------|--------|
-| Backtest Expert | - | - | - |
-| Breadth Chart Analyst | - | - | - |
-| Breakout Trade Planner | - | - | - |
-| CANSLIM Screener | 必須 | - | - |
-| Contrarian Setup Gate | - | - | - |
-| COT Contrarian Detector | 必須 | - | - |
-| Crypto Regime Analyzer | - | - | - |
-| Data Quality Checker | - | - | - |
-| Dividend Growth Pullback Screener | 必須 | 推奨 | - |
-| Downtrend Duration Analyzer | - | - | - |
-| Drawdown Circuit Breaker | - | - | - |
-| Dual Axis Skill Reviewer | - | - | - |
-| Earnings Calendar | 必須 | - | - |
-| Earnings Trade Analyzer | 必須 | - | - |
-| Economic Calendar Fetcher | 必須 | - | - |
-| FXMacroData Calendar | - | - | - |
-| Edge Candidate Agent | 任意 | - | - |
-| Edge Concept Synthesizer | - | - | - |
-| Edge Hint Extractor | - | - | - |
-| Edge Pipeline Orchestrator | - | - | - |
-| Edge Signal Aggregator | - | - | - |
-| Edge Strategy Designer | - | - | - |
-| Edge Strategy Reviewer | - | - | - |
-| Exposure Coach | - | - | - |
-| Finviz Screener | - | 任意 | - |
-| FTD Detector | 必須 | - | - |
-| Futures Position Sizer | - | - | - |
-| IBD Distribution Day Monitor | 必須 | - | - |
-| Institutional Flow Tracker | 必須 | - | - |
-| Intraday Alerts | - | - | - |
-| Intraday Entry Timer | - | - | - |
-| Intraday Exit Planner | - | - | - |
-| Intraday Scanner | - | - | - |
-| Intraday Time Machine | - | - | - |
-| Kanchi Dividend Review Monitor | 推奨 | - | - |
-| Kanchi Dividend SOP | 推奨 | - | - |
-| Kanchi Dividend US Tax Accounting | - | - | - |
-| Macro Regime Detector | 任意 | - | - |
-| manifoldbt Backtester | - | - | - |
-| Market Breadth Analyzer | - | - | - |
-| Market Environment Analysis | - | - | - |
-| Market News Analyst | - | - | - |
-| Market Top Detector | - | - | - |
-| MT5 Robot Tester | - | - | - |
-| News Reaction Failure Analyzer | 必須 | - | - |
-| Options Strategy Advisor | 任意 | - | - |
-| Pair Trade Screener | 必須 | - | - |
-| Parabolic Short Trade Planner | 必須 | - | 任意 |
-| PEAD Screener | 必須 | - | - |
-| Portfolio Manager | - | - | 必須 |
-| Position Sizer | - | - | - |
-| Pre-Trade Discipline Gate | - | - | - |
-| Residual Edge Analyzer | - | - | - |
-| Scenario Analyzer | - | - | - |
-| Sector Analyst | - | - | - |
-| Signal Postmortem | - | - | - |
-| Skill Designer | - | - | - |
-| Skill Idea Miner | - | - | - |
-| Skill Integration Tester | - | - | - |
-| Stanley Druckenmiller Investment | - | - | - |
-| Stockbee 20% Study | 必須 | - | - |
-| Stockbee Episodic Pivot Analyzer | 任意 | - | - |
-| Stockbee Exhaustion Hammer Screener | 必須 | - | - |
-| Stockbee Momentum Burst Screener | 必須 | - | - |
-| Stockbee Setup Fluency Trainer | 任意 | - | - |
-| Strategy Pivot Designer | - | - | - |
-| Technical Analyst | 任意 | - | - |
-| Theme Detector | 任意 | 推奨 | - |
-| Trade Hypothesis Ideator | - | - | - |
-| Trade Performance Coach | - | - | - |
-| Trader Memory Core | 任意 | - | - |
-| Trading Skills Navigator | - | - | - |
-| Uptrend Analyzer | - | - | - |
-| US Market Bubble Detector | - | - | - |
-| US Stock Analysis | - | - | - |
-| US Undervalued Growth Screener | 推奨 | - | - |
-| Value Dividend Screener | 必須 | 推奨 | - |
-| VCP Screener | 必須 | - | - |
-| Weekly Performance Digest | - | - | - |
+| スキル | FMP | FINVIZ Elite | Alpaca | Tauric |
+|-------|-----|--------------|--------|--------|
+| Backtest Expert | - | - | - | - |
+| Breadth Chart Analyst | - | - | - | - |
+| Breakout Trade Planner | - | - | - | - |
+| CANSLIM Screener | 必須 | - | - | 任意 |
+| Contrarian Setup Gate | - | - | - | - |
+| COT Contrarian Detector | 必須 | - | - | 任意 |
+| Crypto Regime Analyzer | - | - | - | - |
+| Data Quality Checker | - | - | - | - |
+| Dividend Growth Pullback Screener | 必須 | 推奨 | - | 任意 |
+| Downtrend Duration Analyzer | - | - | - | - |
+| Drawdown Circuit Breaker | - | - | - | - |
+| Dual Axis Skill Reviewer | - | - | - | - |
+| Earnings Calendar | 必須 | - | - | 任意 |
+| Earnings Trade Analyzer | 必須 | - | - | 任意 |
+| Economic Calendar Fetcher | 必須 | - | - | 任意 |
+| FXMacroData Calendar | - | - | - | - |
+| Edge Candidate Agent | 任意 | - | - | - |
+| Edge Concept Synthesizer | - | - | - | - |
+| Edge Hint Extractor | - | - | - | - |
+| Edge Pipeline Orchestrator | - | - | - | - |
+| Edge Signal Aggregator | - | - | - | - |
+| Edge Strategy Designer | - | - | - | - |
+| Edge Strategy Reviewer | - | - | - | - |
+| Exposure Coach | - | - | - | - |
+| Finviz Screener | - | 任意 | - | - |
+| FTD Detector | 必須 | - | - | 任意 |
+| Futures Position Sizer | - | - | - | - |
+| IBD Distribution Day Monitor | 必須 | - | - | 任意 |
+| Institutional Flow Tracker | 必須 | - | - | 任意 |
+| Intraday Alerts | - | - | - | - |
+| Intraday Entry Timer | - | - | - | - |
+| Intraday Exit Planner | - | - | - | - |
+| Intraday Scanner | - | - | - | - |
+| Intraday Time Machine | - | - | - | - |
+| Kanchi Dividend Review Monitor | 推奨 | - | - | - |
+| Kanchi Dividend SOP | 推奨 | - | - | 任意 |
+| Kanchi Dividend US Tax Accounting | - | - | - | - |
+| Macro Regime Detector | 任意 | - | - | 任意 |
+| manifoldbt Backtester | - | - | - | - |
+| Market Breadth Analyzer | - | - | - | - |
+| Market Environment Analysis | - | - | - | - |
+| Market News Analyst | - | - | - | - |
+| Market Top Detector | - | - | - | 任意 |
+| MT5 Robot Tester | - | - | - | - |
+| News Reaction Failure Analyzer | 必須 | - | - | - |
+| Options Strategy Advisor | 任意 | - | - | - |
+| Pair Trade Screener | 必須 | - | - | - |
+| Parabolic Short Trade Planner | 必須 | - | 任意 | 任意 |
+| PEAD Screener | 必須 | - | - | 任意 |
+| Portfolio Manager | - | - | 必須 | - |
+| Position Sizer | - | - | - | - |
+| Pre-Trade Discipline Gate | - | - | - | - |
+| Residual Edge Analyzer | - | - | - | - |
+| Scenario Analyzer | - | - | - | - |
+| Sector Analyst | - | - | - | - |
+| Signal Postmortem | - | - | - | - |
+| Skill Designer | - | - | - | - |
+| Skill Idea Miner | - | - | - | - |
+| Skill Integration Tester | - | - | - | - |
+| Stanley Druckenmiller Investment | - | - | - | - |
+| Stockbee 20% Study | 必須 | - | - | - |
+| Stockbee Episodic Pivot Analyzer | 任意 | - | - | - |
+| Stockbee Exhaustion Hammer Screener | 必須 | - | - | - |
+| Stockbee Momentum Burst Screener | 必須 | - | - | - |
+| Stockbee Setup Fluency Trainer | 任意 | - | - | - |
+| Strategy Pivot Designer | - | - | - | - |
+| Technical Analyst | 任意 | - | - | - |
+| Theme Detector | 任意 | 推奨 | - | - |
+| Trade Hypothesis Ideator | - | - | - | - |
+| Trade Performance Coach | - | - | - | - |
+| Trader Memory Core | 任意 | - | - | - |
+| Trading Skills Navigator | - | - | - | - |
+| Uptrend Analyzer | - | - | - | - |
+| US Market Bubble Detector | - | - | - | - |
+| US Stock Analysis | - | - | - | - |
+| US Undervalued Growth Screener | 推奨 | - | - | 任意 |
+| Value Dividend Screener | 必須 | 推奨 | - | 任意 |
+| VCP Screener | 必須 | - | - | 任意 |
+| Weekly Performance Digest | - | - | - | - |
 
 「-」は不要を意味します。「必須」はそのプロバイダーなしでは実行できないこと、「推奨」は代替手段があるものの優先される経路であること、「任意」は機能強化にのみ使用することを意味します。

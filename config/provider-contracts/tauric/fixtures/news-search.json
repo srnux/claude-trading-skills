@@ -1,0 +1,25 @@
+{
+  "object": "list",
+  "next_cursor": null,
+  "query": "labcorp",
+  "data": [
+    {
+      "article": {
+        "id": "art_1JQq",
+        "title": "Labcorp (LH) Q3 2026 Earnings Call Transcript",
+        "publisher": "fool.com",
+        "url": "https://www.fool.com/earnings/call-transcripts/2026/10/28/labcorp-lh-q3-2026-earnings-call-transcript/?source=iedfolrf0000001",
+        "published_at": "2026-10-28T17:38:28.000000Z"
+      }
+    },
+    {
+      "article": {
+        "id": "art_gyx",
+        "title": "Earnings Preview: What to Expect From Labcorp Holdings' Report",
+        "publisher": "Barchart",
+        "url": "https://finance.yahoo.com/markets/stocks/articles/earnings-preview-expect-labcorp-holdings-220858772.html",
+        "published_at": "2026-04-12T22:08:58.000000Z"
+      }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "field_states": {},
+  "price_basis": null,
+  "instrument": {
+    "key": "security:LH",
+    "name": "LABCORP HOLDINGS INC.",
+    "currency": "USD",
+    "venue": "XNYS"
+  },
+  "dataset_status": {
+    "dataset": "analyst",
+    "complete": true,
+    "complete_reason": null,
+    "refreshed_at": "2026-12-04T02:57:15.076570Z",
+    "field_states": {}
+  },
+  "recommendation": "buy",
+  "target_mean_price": 391.0,
+  "target_high_price": 420.0,
+  "target_low_price": 347.0,
+  "target_median_price": 397.5,
+  "number_of_analysts": 16,
+  "ratings_total": 17,
+  "strong_buy": 2,
+  "buy": 11,
+  "hold": 4,
+  "sell": 0,
+  "strong_sell": 0,
+  "trailing_eps": 12.25,
+  "forward_eps": 19.5986
+}
