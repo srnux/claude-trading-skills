@@ -292,3 +292,42 @@ def test_no_data_lists_are_empty():
     assert client.institutional_holders("AAPL") is None
     assert client.series_search("cpi") == []
     assert client.series_observations("cpi") is None
+
+
+def test_daily_bars_walks_windows_when_continue_end_is_null_at_start():
+    """The API returns continue_end null once a window reaches its own start."""
+    client = tau.TauricData(KEY)
+    seen = []
+
+    def fake_http(method, url, headers, body):
+        query = dict(part.split("=") for part in url.split("?", 1)[1].split("&"))
+        seen.append(query)
+        lo = datetime.strptime(query["start"], "%Y-%m-%d").date()
+        hi = datetime.strptime(query["end"], "%Y-%m-%d").date()
+        bars = []
+        day = hi
+        while day >= lo:
+            if day.weekday() < 5:
+                bars.append(_bar((_today() - day).days))
+            day -= timedelta(days=1)
+        return _reply(_history(bars, continue_end=None))
+
+    client._http = fake_http
+    result = client.daily_bars("AAPL", 500)
+    assert len(seen) == 2
+    assert seen[1]["end"] < seen[0]["start"]
+    assert len(result["rows"]) == 500
+
+
+def test_daily_bars_stops_at_history_start():
+    first = _history([_bar(1)])
+    first["coverage"]["history_from"] = (_today() - timedelta(days=100)).isoformat()
+    client, seen = _client([_reply(first)])
+    client.daily_bars("AAPL", 500)
+    assert len(seen) == 1
+
+
+def test_institutional_holders_limit_within_api_cap():
+    client, seen = _client([_reply({"data": []})])
+    client.institutional_holders("AAPL")
+    assert "limit=25" in seen[0]["url"]
