@@ -195,3 +195,37 @@ def build_sources(budget: CallBudget) -> Sources:
 def load_config(path: str | None = None) -> dict:
     with open(path or CONFIG_PATH, encoding="utf-8") as fh:
         return yaml.safe_load(fh)
+
+
+CONSTITUENTS_CSV_URL = (
+    "https://raw.githubusercontent.com/datasets/s-and-p-500-companies/main/data/constituents.csv"
+)
+
+
+def _default_text_get(url: str, headers: dict, timeout: float) -> str:
+    import requests
+
+    resp = requests.get(url, headers=headers, timeout=timeout)
+    resp.raise_for_status()
+    return resp.text
+
+
+def sp500_constituents(http_get: Callable | None = None) -> list[dict]:
+    """S&P 500 list from the public GitHub dataset: [{symbol, name, sector}].
+
+    ``http_get(url, headers, timeout)`` returns the CSV text (same call shape as the other
+    helpers here). Class symbols use dashes (BRK-B), as the vendored clients do.
+    """
+    import csv
+    import io
+
+    text = (http_get or _default_text_get)(CONSTITUENTS_CSV_URL, {}, 30)
+    return [
+        {
+            "symbol": row["Symbol"].replace(".", "-"),
+            "name": row.get("Security", ""),
+            "sector": row.get("GICS Sector", ""),
+        }
+        for row in csv.DictReader(io.StringIO(text))
+        if row.get("Symbol")
+    ]

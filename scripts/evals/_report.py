@@ -19,6 +19,18 @@ def usd(amount: float, fx) -> str:
     return _fx.usd_eur(amount, fx)
 
 
+def _flatten(metrics: dict, prefix: str = "") -> dict:
+    """Nested metric dicts become dotted names, so each leaf gets its own table row."""
+    flat: dict = {}
+    for key, value in metrics.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, dict):
+            flat.update(_flatten(value, f"{name}."))
+        else:
+            flat[name] = value
+    return flat
+
+
 def write_report(
     eval_id: str,
     result: dict,
@@ -45,13 +57,18 @@ def write_report(
     if result.get("budget") is not None:
         lines.append(f"Budget used: {result['budget']}")
     lines += ["", "## Metrics", "", "| Metric | Value | What it means |", "|---|---|---|"]
-    for name, value in (result.get("metrics") or {}).items():
+    for name, value in _flatten(result.get("metrics") or {}).items():
         meaning = explanations.get(name, "")
         lines.append(f"| {name} | {value} | {meaning} |")
     lines += ["", "## Verdict", ""]
     for v in result.get("verdicts") or []:
-        mark = "PASS" if v.get("pass") else "FAIL"
-        lines.append(f"- **{v.get('name')}: {mark}.** Decides: {v.get('decides', '')}")
+        if v.get("pass") is None:
+            mark = "NOT CHECKED"
+            extra = f" ({v['reason']})" if v.get("reason") else ""
+        else:
+            mark = "PASS" if v["pass"] else "FAIL"
+            extra = ""
+        lines.append(f"- **{v.get('name')}: {mark}{extra}.** Decides: {v.get('decides', '')}")
     if result.get("not_checked"):
         lines += ["", "## Not checked", "", "Not checked is not a pass:"]
         lines += [f"- {item}" for item in result["not_checked"]]
