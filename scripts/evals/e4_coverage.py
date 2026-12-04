@@ -26,6 +26,7 @@ CALENDAR_WINDOW_DAYS = 90
 TOLERANCE_DAYS = 1
 DEFAULT_EARNINGS_CORRECT = 0.98
 DEFAULT_TARGETS_PRESENT = 0.95
+DEFAULT_MIN_SCORED = 30
 
 NAME_EARNINGS = "Tauric earnings dates"
 NAME_ANALYST = "Tauric analyst targets"
@@ -155,47 +156,69 @@ def score_e4(
     actuals: dict[str, list[str]],
     today: str | None = None,
     threshold: float = DEFAULT_EARNINGS_CORRECT,
+    min_scored: int = DEFAULT_MIN_SCORED,
 ) -> dict:
     """Score stored predictions against real report dates (past predictions only)."""
     cutoff = today or date.today().isoformat()
-    seen: set[tuple[str, str, str]] = set()
+    seen: set[tuple[str, str, str | None]] = set()
     per_source = {
         "tauric": {"scored": 0, "correct": 0, "unresolved": 0},
         "fmp": {"scored": 0, "correct": 0, "unresolved": 0},
     }
-    unresolved_items: list[str] = []
+    not_checked: list[str] = []
+    missing: list[tuple[str, str]] = []
+    scored_dates: list[str] = []
     for path in report_paths:
         with open(path, encoding="utf-8") as fh:
             predictions = json.load(fh).get("predictions") or {}
         for sym, by_source in predictions.items():
             for source, predicted in (by_source or {}).items():
-                if source not in per_source or not predicted or predicted >= cutoff:
-                    continue
-                if (source, sym, predicted) in seen:
+                if source not in per_source or (source, sym, predicted) in seen:
                     continue
                 seen.add((source, sym, predicted))
+                if not predicted:
+                    missing.append((source, sym))
+                    continue
+                if predicted >= cutoff:
+                    item = f"pending: {sym} {predicted}"
+                    if item not in not_checked:
+                        not_checked.append(item)
+                    continue
                 found = actuals.get(sym) or []
                 if not found:
                     per_source[source]["unresolved"] += 1
-                    unresolved_items.append(f"{source} {sym} {predicted} (no actual report date)")
+                    not_checked.append(f"{source} {sym} {predicted} (no actual report date)")
                     continue
                 per_source[source]["scored"] += 1
+                scored_dates.append(predicted)
                 if _in_window(predicted, found):
                     per_source[source]["correct"] += 1
+    # A missing prediction for a company that did report in the scored span is a miss.
+    if scored_dates:
+        lo = date.fromisoformat(min(scored_dates)) - timedelta(days=TOLERANCE_DAYS)
+        hi = date.fromisoformat(max(scored_dates)) + timedelta(days=TOLERANCE_DAYS)
+    for source, sym in missing:
+        reported = scored_dates and any(
+            lo <= date.fromisoformat(a) <= hi for a in actuals.get(sym) or []
+        )
+        if reported:
+            per_source[source]["scored"] += 1
+        else:
+            not_checked.append(f"no prediction: {source} {sym}")
     verdicts = []
     for source, stats in per_source.items():
         scored = stats["scored"]
         stats["share"] = stats["correct"] / scored if scored else None
-        if scored == 0 or stats["unresolved"]:
+        if scored < min_scored or stats["unresolved"]:
             stats["pass"] = None
         else:
             stats["pass"] = stats["share"] >= threshold
     t = per_source["tauric"]
-    if t["scored"] == 0:
-        reason = "no past predictions could be scored yet"
-    elif t["unresolved"]:
+    if t["unresolved"]:
         total = t["scored"] + t["unresolved"]
         reason = f"incomplete coverage: {t['scored']} of {total} past dates scored"
+    elif t["scored"] < min_scored:
+        reason = f"too few scored: {t['scored']} of {min_scored} needed"
     else:
         reason = None
     verdicts.append(
@@ -213,7 +236,7 @@ def score_e4(
         "fmp": per_source["fmp"],
         "metrics": {"tauric": per_source["tauric"], "fmp": per_source["fmp"]},
         "verdicts": verdicts,
-        "not_checked": unresolved_items,
+        "not_checked": not_checked,
         "notes": [],
     }
 

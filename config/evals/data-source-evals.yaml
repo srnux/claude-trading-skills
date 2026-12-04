@@ -14,6 +14,7 @@ e2:
 e4:
   analyst_sample: 100
   seed: 20261204
+  min_scored: 30
   thresholds: {earnings_correct: 0.98, targets_present: 0.95}
   tbill_queries: ["3-month treasury bill", "3 month t-bill secondary market rate"]
 e5:

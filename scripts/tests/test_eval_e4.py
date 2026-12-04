@@ -106,17 +106,18 @@ def test_score_e4_only_past_dates(tmp_path):
             "B": {"tauric": "2027-03-01", "fmp": "2027-03-01"},
         },
     )
-    r = score_e4([path], {"A": ["2026-12-01"]}, today="2026-12-04")
+    r = score_e4([path], {"A": ["2026-12-01"]}, today="2026-12-04", min_scored=1)
     assert r["tauric"]["scored"] == 1
     assert r["tauric"]["correct"] == 1
     assert r["fmp"]["scored"] == 1
+    assert "pending: B 2027-03-01" in r["not_checked"]
 
 
 def test_score_e4_one_day_tolerance(tmp_path):
     path = _report(tmp_path, "r.json", {"A": {"tauric": "2027-02-23", "fmp": "2027-02-23"}})
-    r = score_e4([path], {"A": ["2027-02-24"]}, today="2027-03-01")
+    r = score_e4([path], {"A": ["2027-02-24"]}, today="2027-03-01", min_scored=1)
     assert r["tauric"]["correct"] == 1
-    r = score_e4([path], {"A": ["2027-02-26"]}, today="2027-03-01")
+    r = score_e4([path], {"A": ["2027-02-26"]}, today="2027-03-01", min_scored=1)
     assert r["tauric"]["correct"] == 0
     assert r["tauric"]["pass"] is False
 
@@ -127,20 +128,23 @@ def test_score_e4_no_actual_is_not_a_pass(tmp_path):
         "r.json",
         {"A": {"tauric": "2026-12-01", "fmp": None}, "B": {"tauric": "2026-12-01", "fmp": None}},
     )
-    r = score_e4([path], {"A": ["2026-12-01"]}, today="2026-12-04")
+    r = score_e4([path], {"A": ["2026-12-01"]}, today="2026-12-04", min_scored=1)
     assert r["tauric"]["scored"] == 1
     assert r["tauric"]["unresolved"] == 1
     assert r["tauric"]["pass"] is None
-    assert r["fmp"]["pass"] is None
+    assert r["fmp"]["scored"] == 1  # A reported but FMP had no date: a miss
+    assert r["fmp"]["pass"] is False
 
 
 def test_score_e4_pass_when_all_correct(tmp_path):
     preds = {f"S{i}": {"tauric": "2026-12-01", "fmp": None} for i in range(50)}
     path = _report(tmp_path, "r.json", preds)
     r = score_e4([path], {f"S{i}": ["2026-12-01"] for i in range(50)}, today="2026-12-04")
+    assert r["tauric"]["scored"] == 50
     assert r["tauric"]["share"] == 1.0
     assert r["tauric"]["pass"] is True
-    assert r["fmp"]["scored"] == 0 and r["fmp"]["pass"] is None
+    assert r["fmp"]["scored"] == 50  # FMP had no dates; every reporter is a miss
+    assert r["fmp"]["correct"] == 0 and r["fmp"]["pass"] is False
 
 
 # ---- run_e4 with fakes -------------------------------------------------------------------
@@ -299,3 +303,43 @@ def test_run_e4_tauric_not_configured():
     res = run_e4(Sources(tauric=None, fmp=FakeFmp([])), ["A"], ["A"], CFG, CallBudget(100))
     assert "tauric" in res["not_configured"]
     assert all(v["pass"] is None for v in res["verdicts"])
+
+
+def _count_report(tmp_path, n_past, n_pending=0, tauric_none=()):
+    preds = {}
+    for i in range(n_past):
+        preds[f"P{i}"] = {"tauric": "2026-12-01", "fmp": "2026-12-01"}
+    for i in range(n_pending):
+        preds[f"F{i}"] = {"tauric": "2027-03-01", "fmp": "2027-03-01"}
+    for sym in tauric_none:
+        preds[sym] = {"tauric": None, "fmp": "2026-12-01"}
+    return _report(tmp_path, "c.json", preds)
+
+
+def test_score_e4_few_correct_plus_pending_is_not_a_pass(tmp_path):
+    path = _count_report(tmp_path, 3, n_pending=97)
+    actuals = {f"P{i}": ["2026-12-01"] for i in range(3)}
+    r = score_e4([path], actuals, today="2026-12-04")
+    assert r["tauric"]["correct"] == 3
+    assert r["tauric"]["pass"] is None
+    assert "too few scored: 3 of 30 needed" in r["verdicts"][0]["reason"]
+    assert sum(1 for n in r["not_checked"] if n.startswith("pending: ")) == 97
+
+
+def test_score_e4_min_scored_boundary(tmp_path):
+    for n, expected in ((29, None), (30, True)):
+        path = _count_report(tmp_path, n)
+        actuals = {f"P{i}": ["2026-12-01"] for i in range(n)}
+        r = score_e4([path], actuals, today="2026-12-04")
+        assert r["tauric"]["scored"] == n
+        assert r["tauric"]["pass"] is expected
+
+
+def test_score_e4_missing_prediction_for_reporter_is_incorrect(tmp_path):
+    path = _count_report(tmp_path, 2, tauric_none=["M1", "M2"])
+    actuals = {"P0": ["2026-12-01"], "P1": ["2026-12-01"], "M1": ["2026-12-02"]}
+    r = score_e4([path], actuals, today="2026-12-04", min_scored=1)
+    assert r["tauric"]["scored"] == 3  # P0, P1 correct; M1 missed; M2 never reported
+    assert r["tauric"]["correct"] == 2
+    assert "no prediction: tauric M2" in r["not_checked"]
+    assert r["tauric"]["pass"] is False

@@ -108,8 +108,14 @@ def _run_e4_score(args: argparse.Namespace) -> int:
             f"e4-score: could not fetch actual report dates: {type(exc).__name__}", file=sys.stderr
         )
         return 1
-    th = load_config()["e4"]["thresholds"]
-    result = e4_coverage.score_e4(paths, actuals, today=today, threshold=th["earnings_correct"])
+    e4_cfg = load_config()["e4"]
+    result = e4_coverage.score_e4(
+        paths,
+        actuals,
+        today=today,
+        threshold=e4_cfg["thresholds"]["earnings_correct"],
+        min_scored=e4_cfg.get("min_scored", e4_coverage.DEFAULT_MIN_SCORED),
+    )
     result["notes"] = notes
     result["sources_used"] = ["fmp"]
     result["budget"] = f"{budget.used} of {budget.max_calls} calls"
