@@ -8,8 +8,10 @@ script output, so a reader can cite it as ``<report>.json#<TICKER>.<field>``.
 
 Price basis matters (plan D1): breakout volume, ATR and the last close use the ``levels`` bar
 chain (split-only, "as traded" prices); returns, volatility, VaR, beta and correlation use the
-``returns`` chain (dividend-adjusted). Non-US symbols (``.DE``, ``.CO``) route via ``eu_bars``,
-which is yfinance; without yfinance those symbols are skipped with a note.
+``returns`` chain (dividend-adjusted). Candidates must be US-listed: non-US ``--tickers`` are
+rejected with a stderr message and a report note. Non-US holdings (``.DE``, ``.CO``) join the
+correlation via ``eu_bars``, which is yfinance; without yfinance they are skipped with a note.
+A source that fails leaves the affected fields null with a note; it never stops the run.
 
 Usage:
   python3 skills/swing-candidate-metrics/scripts/metrics.py \\
@@ -202,15 +204,19 @@ class MarketData:
     def bars(self, symbol: str, days: int, purpose: str) -> dict:
         """``{"rows", "source", "notes", "provisional_dates", "price_basis"}`` for a symbol."""
         notes: list = []
-        if is_tauric_symbol(symbol):
-            data = self.client.get_historical_prices(symbol, days=days, purpose=purpose)
-            notes = list(getattr(self.client, "last_route_notes", []) or [])
-            source = getattr(self.client, "last_route_source", None)
-        else:
-            routed = self._eu.fetch("eu_bars", symbol, days)
-            data, source, notes = routed.data, routed.source, list(routed.notes)
-            if self.yf is None:
-                notes.append("yfinance not installed (pip install yfinance)")
+        try:
+            if is_tauric_symbol(symbol):
+                data = self.client.get_historical_prices(symbol, days=days, purpose=purpose)
+                notes = list(getattr(self.client, "last_route_notes", []) or [])
+                source = getattr(self.client, "last_route_source", None)
+            else:
+                routed = self._eu.fetch("eu_bars", symbol, days)
+                data, source, notes = routed.data, routed.source, list(routed.notes)
+                if self.yf is None:
+                    notes.append("yfinance not installed (pip install yfinance)")
+        except Exception as exc:  # noqa: BLE001 - a broken source leaves nulls, never a crash
+            data, source = None, None
+            notes.append(f"failed ({type(exc).__name__}: {exc})")
         if isinstance(data, dict):
             rows = data.get("historical") or []
             source = data.get("dataSource") or source
@@ -818,7 +824,13 @@ def data_from_env():
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--tickers", nargs="+", required=True, help="candidate US tickers")
+    parser.add_argument(
+        "--tickers",
+        nargs="+",
+        required=True,
+        help="candidate tickers, US-listed only (e.g. LH BDX); .DE/.CO and other non-US "
+        "symbols are rejected",
+    )
     parser.add_argument("--hold-days", type=int, default=15, help="hold period in sessions")
     parser.add_argument(
         "--portfolio",
@@ -838,7 +850,17 @@ def main(argv=None, data=None, events_fn=None, now=None) -> int:
     if args.hold_days < 1:
         print("error: --hold-days must be at least 1", file=sys.stderr)
         return 1
-    tickers = list(dict.fromkeys(t.strip().upper() for t in args.tickers if t.strip()))
+    wanted = list(dict.fromkeys(t.strip().upper() for t in args.tickers if t.strip()))
+    tickers = [t for t in wanted if is_tauric_symbol(t)]
+    rejected = [t for t in wanted if t not in tickers]
+    if rejected:
+        print(
+            "warning: candidates must be US-listed; rejected: " + ", ".join(rejected),
+            file=sys.stderr,
+        )
+    if not tickers:
+        print("error: no US-listed candidate left in --tickers", file=sys.stderr)
+        return 1
     rate = _fx.from_args(args)  # resolved once, used for JSON and Markdown
     if data is None:
         data = data_from_env()
@@ -854,6 +876,11 @@ def main(argv=None, data=None, events_fn=None, now=None) -> int:
     portfolio = Path(args.portfolio)
     holdings = portfolio_reader.read_holdings(portfolio)
     report = build_report(tickers, args.hold_days, holdings, data, rate, today, now, events_fn)
+    if rejected:
+        report["meta"]["notes"].append(
+            "rejected non-US candidates (US-listed only): " + ", ".join(rejected)
+        )
+        report["meta"]["rejected_tickers"] = rejected
     if not portfolio.exists():
         report["meta"]["notes"].append(f"portfolio file {portfolio} not found; no holdings")
 

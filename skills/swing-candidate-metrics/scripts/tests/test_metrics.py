@@ -188,6 +188,8 @@ PORTFOLIO_MD = """# Portfolio Snapshot
 | Nordisk Pretend A/S | NPX | Stock (DK) | 1 | 25.00 | 25.00 | 20.00 | 5.00 | 25.0% | 0.00 | 9.5% |
 | Odd Thing | ODD | Bond | 1 | 1.00 | 1.00 | 1.00 | 0.00 | 0.0% | 0.00 | |
 | **Total** | | | | | 301.00 | | | | | 100% |
+| **Brokerage Total** | | | | | 290.00 | | | | | 96.6% |
+| Cash and other | | | | | 11.00 | | | | | 3.4% |
 
 ## Crypto
 
@@ -221,6 +223,8 @@ def test_portfolio_reader_maps_trade_republic_names(tmp_path):
     assert by_name["Odd Thing"]["weight"] is None
     assert "Fakecoin" not in by_name  # crypto table ignored
     assert not any("Total" in h["name"] for h in holdings)
+    assert "Brokerage Total" not in by_name and "Cash and other" not in by_name
+    assert sum("has no rule" in (h["note"] or "") for h in holdings) == 1  # only the Bond row
     for h in holdings:
         assert set(h) >= {"name", "ticker", "weight", "venue"}
 
@@ -358,3 +362,86 @@ def test_main_without_any_key_exits_1(tmp_path, monkeypatch):
         monkeypatch.delenv(var, raising=False)
     code = metrics.main(["--tickers", "AAA", "--output-dir", str(tmp_path), "--no-eur"])
     assert code == 1
+
+
+def test_non_us_candidates_are_rejected(tmp_path, capsys):
+    code = metrics.main(
+        [
+            "--tickers",
+            "AAA",
+            "MWK.DE",
+            "NPX.CO",
+            "--output-dir",
+            str(tmp_path),
+            "--eurusd",
+            "1.08",
+            "--portfolio",
+            str(tmp_path / "none.md"),
+        ],
+        data=_data(tauric=_tauric()),
+        events_fn=_no_events,
+        now=NOW,
+    )
+    assert code == 0
+    err = capsys.readouterr().err
+    assert "MWK.DE" in err and "NPX.CO" in err
+    report = json.loads(next(tmp_path.glob("swing_metrics_*.json")).read_text(encoding="utf-8"))
+    assert "MWK.DE" not in report and "NPX.CO" not in report and "AAA" in report
+    assert any("MWK.DE" in n for n in report["meta"]["notes"])
+
+
+def test_only_non_us_candidates_exit_1(tmp_path):
+    code = metrics.main(
+        ["--tickers", "MWK.DE", "--output-dir", str(tmp_path), "--no-eur"],
+        data=_data(),
+        events_fn=_no_events,
+        now=NOW,
+    )
+    assert code == 1
+    assert not list(tmp_path.glob("swing_metrics_*"))
+
+
+def test_raising_bar_source_degrades_to_null_with_note():
+    series = _series()
+    data = _data(series=series, tauric=_tauric())
+    original = data.client.get_historical_prices
+
+    def flaky(symbol, days=365, purpose="levels"):
+        if symbol in ("BBB", "HOLD"):
+            raise RuntimeError("socket reset")
+        return original(symbol, days=days, purpose=purpose)
+
+    data.client.get_historical_prices = flaky
+
+    class Boom:
+        def Ticker(self, symbol):  # noqa: N802
+            raise RuntimeError("boom")
+
+    data.yf = Boom()
+    holdings = [
+        {"name": "Made Up Hold", "ticker": "HOLD", "weight": 20.0, "venue": "US"},
+        {"name": "Musterwerk AG", "ticker": "MWK.DE", "weight": 10.0, "venue": "XETRA"},
+    ]
+    report = _report(holdings=holdings, data=data)
+    bbb = report["BBB"]
+    assert bbb["last_close"] is None and bbb["vol_1y"] is None
+    assert any("RuntimeError" in n for n in bbb["route_notes"])
+    assert report["AAA"]["last_close"] is not None
+    assert "HOLD" not in report["correlation"]["labels"]
+    assert any("HOLD" in n for n in report["correlation"]["notes"])
+
+
+def test_raising_benchmark_source_degrades():
+    data = _data(tauric=_tauric())
+    original = data.client.get_historical_prices
+
+    def no_spy(symbol, days=365, purpose="levels"):
+        if symbol == "SPY":
+            raise RuntimeError("down")
+        return original(symbol, days=days, purpose=purpose)
+
+    data.client.get_historical_prices = no_spy
+    report = _report(tickers=("AAA",), data=data)
+    assert report["AAA"]["beta"] is None and report["AAA"]["rs_vs_spy_3m"] is None
+    assert report["AAA"]["vol_1y"] is not None
+    assert any("SPY" in n for n in report["meta"]["notes"])
