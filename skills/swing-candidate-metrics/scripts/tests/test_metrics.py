@@ -181,7 +181,7 @@ PORTFOLIO_MD = """# Portfolio Snapshot
 
 | Instrument | Ticker | Type | Position | Last Price | Market Value | Avg Buy-in | Unrealised P/L | Unrealised % | Realised Gain | Weight |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Fictional World ETF | FWE | ETF | 10 | 11.00 | 110.00 | 10.00 | 10.00 | 10.0% | 0.00 | 40.0% |
+| Fictional World ETF | FWX | ETF | 10 | 11.00 | 110.00 | 10.00 | 10.00 | 10.0% | 0.00 | 40.0% |
 | Zeta Widgets Inc | ZW9 / ZWID | Stock (US) | 2 | 50.00 | 100.00 | 45.00 | 10.00 | 11.1% | 0.00 | 30.0% |
 | Quux Systems | QUUX / QXS | Stock (US) | 1 | 20.00 | 20.00 | 25.00 | -5.00 | -20.0% | 0.00 | 5.5% |
 | Musterwerk AG | MWK | Stock (DE) | 3 | 15.00 | 45.00 | 14.00 | 3.00 | 7.1% | 0.00 | 15.0% |
@@ -210,7 +210,7 @@ def test_portfolio_reader_maps_trade_republic_names(tmp_path):
     path.write_text(PORTFOLIO_MD, encoding="utf-8")
     holdings = portfolio_reader.read_holdings(path)
     by_name = {h["name"]: h for h in holdings}
-    assert by_name["Fictional World ETF"]["ticker"] == "FWE.DE"
+    assert by_name["Fictional World ETF"]["ticker"] == "FWX.DE"
     assert by_name["Fictional World ETF"]["weight"] == pytest.approx(40.0)
     assert by_name["Zeta Widgets Inc"]["ticker"] == "ZWID"  # digit side is the German code
     assert by_name["Zeta Widgets Inc"]["venue"] == "US"

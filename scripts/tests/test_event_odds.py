@@ -1,7 +1,7 @@
 """Offline tests for scripts/event_odds/event_odds.py (Polymarket + Kalshi event odds).
 
 Fixtures in scripts/tests/fixtures/event_odds/ are trimmed live answers recorded 2026-12-04.
-Synthetic cases (closed, expired, malformed, one-sided, unparseable, missing prices) are built in
+Synthetic cases (closed, expired, malformed, one-sided, unparsable, missing prices) are built in
 the tests by editing deep copies of those fixtures; they are marked "synthetic" below.
 """
 
@@ -142,7 +142,7 @@ def test_polymarket_malformed_counted_not_empty():
     assert any("dropped" in n and "polymarket" in n for n in result["notes"])
 
 
-def test_polymarket_unparseable_is_unavailable():
+def test_polymarket_unparsable_is_unavailable():
     for bad in ("<html>nope</html>", json.dumps({"events": "oops"}), json.dumps([1, 2])):
         result = eo.fetch_topic("fed_decision", NOW, CFG, fetch=_router(poly=bad, kalshi=_kalshi()))
         assert "polymarket" in result["unavailable"], bad
@@ -254,7 +254,7 @@ def test_kalshi_volume_is_contracts_times_mid_in_usd():
     assert got["volume_usd"] == pytest.approx(float(raw["volume_fp"]) * 0.965)
 
 
-def test_kalshi_malformed_market_is_counted_and_unavailable_when_unparseable():
+def test_kalshi_malformed_market_is_counted_and_unavailable_when_unparsable():
     body = _kalshi()
     markets = body["events"][0]["markets"]
     markets[0]["yes_bid_dollars"] = "abc"  # synthetic: unreadable price strings
