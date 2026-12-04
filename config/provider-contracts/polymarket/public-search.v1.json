@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "provider": "polymarket",
+  "endpoint": "public-search",
+  "path": "/public-search",
+  "query": {
+    "q": "fed decision december",
+    "events_status": "active",
+    "limit_per_type": "20"
+  },
+  "method": "GET",
+  "response_shape": "object",
+  "contract_version": 1,
+  "recorded_on": "2026-12-04",
+  "recording": "live GET gamma-api.polymarket.com/public-search answer recorded 2026-12-04; trimmed to one event, two markets and the fields the client reads",
+  "owners": [
+    "exposure-coach"
+  ],
+  "tier_notes": "Public search, no key. outcomes and outcomePrices are JSON-encoded string lists, volumeNum and liquidityNum are USD numbers. Not probed by any canary workflow; the shape is checked against the recorded fixture only.",
+  "required_fields": {
+    "events[].slug": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].title": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].question": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].outcomes": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].outcomePrices": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].endDate": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].closed": {
+      "types": [
+        "bool"
+      ],
+      "nullable": false
+    }
+  },
+  "optional_fields": [
+    "pagination",
+    "pagination.hasMore",
+    "events[].description",
+    "events[].endDate",
+    "events[].markets[].description",
+    "events[].markets[].volumeNum",
+    "events[].markets[].liquidityNum",
+    "events[].markets[].spread",
+    "events[].markets[].active",
+    "events[].markets[].archived",
+    "events[].markets[].oneWeekPriceChange"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "a public-search answer for the Fed query must carry at least one event"
+  },
+  "fixture_file": "fixtures/public-search.json"
+}

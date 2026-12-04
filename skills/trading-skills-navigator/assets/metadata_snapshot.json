@@ -485,6 +485,16 @@
           "id": "local_calculation",
           "requirement": "not_required",
           "type": "calculation"
+        },
+        {
+          "id": "polymarket",
+          "requirement": "optional",
+          "type": "market_data"
+        },
+        {
+          "id": "kalshi",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {

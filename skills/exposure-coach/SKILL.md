@@ -149,9 +149,22 @@ New positions allowed within the 70% ceiling.
 
 Reports are saved to `reports/` with filenames `exposure_posture_YYYY-MM-DD_HHMMSS.{json,md}`.
 
+## Optional: Event odds (context only)
+
+Add `--event-odds` to append an "Event odds" section (Fed decision, CPI, tariffs, government
+shutdown, recession) from the public Polymarket and Kalshi APIs. No key is needed. The section
+is labelled "not an input to the exposure decision": the exposure ceiling, scores and
+recommendation are identical with or without it, and a network failure only adds a note.
+Both sources are shown side by side (there is no fallback between them), markets below the
+topic's volume floor show "illiquid" instead of a price, and USD volumes are followed by their
+EUR value (`--eurusd RATE` pins the rate, `--no-eur` shows USD only). The topic queries live in
+`config/event-odds/topics.yaml` and are embedded in `scripts/_event_odds.py` (vendored; edit the
+source and run `python3 scripts/sync_event_odds.py`).
+
 ## Resources
 
 - `scripts/calculate_exposure.py` -- Main orchestrator that scores and synthesizes inputs
+- `scripts/_event_odds.py`, `scripts/_fx.py` -- Vendored helpers for the optional Event odds section
 - `references/exposure_framework.md` -- Scoring rules and threshold definitions
 - `references/regime_exposure_map.md` -- Regime-to-exposure ceiling mappings
 

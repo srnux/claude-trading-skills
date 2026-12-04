@@ -1,0 +1,55 @@
+{
+  "events": [
+    {
+      "event_ticker": "KXFEDDECISION-26DEC",
+      "series_ticker": "KXFEDDECISION",
+      "title": "Fed decision in Dec 2026?",
+      "sub_title": "On Dec 9, 2026",
+      "category": "Economics",
+      "strike_date": "2026-12-09T19:00:00Z",
+      "markets": [
+        {
+          "ticker": "KXFEDDECISION-26DEC-H25",
+          "event_ticker": "KXFEDDECISION-26DEC",
+          "title": "Will the Federal Reserve Hike rates by 25bps at their December 2026 meeting?",
+          "subtitle": "Hike 25bps",
+          "yes_sub_title": "Hike 25bps",
+          "status": "active",
+          "market_type": "binary",
+          "close_time": "2026-12-09T18:59:00Z",
+          "expected_expiration_time": "2026-12-09T19:05:00Z",
+          "latest_expiration_time": "2027-03-10T19:01:00Z",
+          "yes_bid_dollars": "0.9600",
+          "yes_ask_dollars": "0.9700",
+          "last_price_dollars": "0.9600",
+          "volume_fp": "7891083.25",
+          "volume_24h_fp": "1174868.09",
+          "open_interest_fp": "5206043.34",
+          "rules_primary": "If the Federal Reserve does a Hike of 25bps on December 09, 2026, then the market resolves to Yes.",
+          "rules_secondary": "The outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No."
+        },
+        {
+          "ticker": "KXFEDDECISION-26DEC-H26",
+          "event_ticker": "KXFEDDECISION-26DEC",
+          "title": "Will the Federal Reserve Hike rates by >25bps at their December 2026 meeting?",
+          "subtitle": "Hike >25bps",
+          "yes_sub_title": "Hike >25bps",
+          "status": "active",
+          "market_type": "binary",
+          "close_time": "2026-12-09T18:59:00Z",
+          "expected_expiration_time": "2026-12-09T19:05:00Z",
+          "latest_expiration_time": "2027-03-10T19:01:00Z",
+          "yes_bid_dollars": "0.0100",
+          "yes_ask_dollars": "0.0200",
+          "last_price_dollars": "0.0200",
+          "volume_fp": "13219737.17",
+          "volume_24h_fp": "1591425.10",
+          "open_interest_fp": "7303704.65",
+          "rules_primary": "If the Federal Reserve does a Hike of   25bps on December 09, 2026, then the market resolves to Yes.",
+          "rules_secondary": "The outcomes are mutually exclusive: at most one can resolve to Yes. For example, a 50-basis-point hike resolves “Hike   25 bps” to Yes and “Hike 25 bps” to No.\n\nIf the scheduled FOMC meeting is canceled and does not occur on its scheduled date, “Fed maintains rate” resolves to Yes and all other outcomes resolve to No."
+        }
+      ]
+    }
+  ],
+  "cursor": ""
+}

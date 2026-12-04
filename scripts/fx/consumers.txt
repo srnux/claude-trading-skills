@@ -5,3 +5,4 @@ intraday-exit-planner
 intraday-time-machine
 intraday-alerts
 position-sizer
+exposure-coach

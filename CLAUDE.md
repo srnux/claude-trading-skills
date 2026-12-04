@@ -252,7 +252,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Edge Signal Aggregator** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Aggregates signals from edge-finding skills |
 | **Edge Strategy Designer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Converts edge concepts into strategy drafts |
 | **Edge Strategy Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring on local YAML drafts |
-| **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation |
+| **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation; Polymarket public API, no key; Kalshi public API, no key |
 | **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Daily QQQ/SPY OHLCV via FMP |
 | **FXMacroData Calendar** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | FXMacroData REST API; public USD calendar rows work without a key |
 | **Finviz Screener** | ❌ Not used | 🟡 Optional | ❌ Not used | ❌ Not used | FINVIZ Elite API |

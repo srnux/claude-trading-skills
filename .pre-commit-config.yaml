@@ -226,6 +226,13 @@ repos:
         files: '^(scripts/riskstats/.*|scripts/sync_riskstats\.py|skills/[^/]+/scripts/_(riskstats|indicators)\.py)$'
         pass_filenames: false
 
+      - id: event-odds-drift
+        name: Event odds drift check (vendored _event_odds.py copies and embedded topics)
+        entry: python3 scripts/sync_event_odds.py --check
+        language: system
+        files: '^(scripts/event_odds/.*|scripts/sync_event_odds\.py|config/event-odds/.*|skills/[^/]+/scripts/_event_odds\.py)$'
+        pass_filenames: false
+
       - id: compat-matrix-drift
         name: Compat matrix drift check (supported OS/Python)
         entry: python3 scripts/check_compat_matrix.py

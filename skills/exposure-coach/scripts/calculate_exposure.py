@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _event_odds
+import _fx
 from provenance_contract import validate_market_inputs
 
 # Component weights for composite score
@@ -600,6 +602,77 @@ def generate_markdown_report(result: dict) -> str:
     return "\n".join(lines)
 
 
+EVENT_ODDS_LABEL = "not an input to the exposure decision"
+NL = "\n"
+
+
+def collect_event_odds(now: datetime, rate, fetch=None) -> dict:
+    """Prediction-market odds for every configured topic, as context only.
+
+    Never raises: a source or topic that fails only adds a note. The result is not read by any
+    scoring function, so it cannot change the exposure numbers or the recommendation.
+    """
+    topics: dict = {}
+    try:
+        names = sorted(_event_odds.load_topics()["topics"])
+    except Exception as exc:  # noqa: BLE001 - context only, never break the posture run
+        names = []
+        topics["_config"] = {
+            "odds": [],
+            "notes": [f"event odds config unreadable ({exc})"],
+            "dropped": 0,
+            "unavailable": [],
+        }
+    for name in names:
+        try:
+            got = _event_odds.fetch_topic(name, now, fetch=fetch)
+        except Exception as exc:  # noqa: BLE001
+            got = {
+                "odds": [],
+                "notes": [f"event odds for {name} failed ({exc})"],
+                "dropped": 0,
+                "unavailable": [],
+            }
+        odds = []
+        for item in got["odds"]:
+            item = dict(item)
+            item["volume_usd_eur"] = _fx.eur(item["volume_usd"], rate)
+            odds.append(item)
+        topics[name] = {**got, "odds": odds}
+    return {
+        "context_only": True,
+        "label": EVENT_ODDS_LABEL,
+        "fetched_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "topics": topics,
+        "fx": _fx.to_json(rate),
+    }
+
+
+def format_event_odds_section(block: dict, rate) -> list:
+    """Markdown lines for the "Event odds" section (USD volumes shown with their EUR value)."""
+    lines = [
+        "## Event odds",
+        "",
+        f"_Prediction-market odds from Polymarket and Kalshi: context only, {block['label']}._",
+        "",
+    ]
+    for name, topic in block["topics"].items():
+        lines.append(f"### {name.replace('_', ' ').title()}")
+        lines.append("")
+        if topic["odds"]:
+            usd = lambda v: _fx.usd_eur(v, rate)  # noqa: E731
+            lines.extend(_event_odds.format_odds_table(topic["odds"], usd=usd))
+            lines.append("")
+        for note in topic["notes"]:
+            lines.append(f"- Note: {note}")
+        if topic["notes"]:
+            lines.append("")
+    fx_note = _fx.note(rate)
+    if fx_note:
+        lines.extend([fx_note, ""])
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Calculate market exposure posture from upstream skill outputs"
@@ -626,6 +699,13 @@ def main():
     parser.add_argument("--run-id")
     parser.add_argument("--as-of", help="Timezone-aware evaluation timestamp")
     parser.add_argument("--max-age-days", type=int, default=3)
+    parser.add_argument(
+        "--event-odds",
+        action="store_true",
+        help="add a context-only Event odds section (public Polymarket and Kalshi, no key); "
+        "it never changes the exposure numbers or the recommendation",
+    )
+    _fx.add_cli_flags(parser)
     args = parser.parse_args()
     if args.require_provenance and (not args.run_id or not args.as_of):
         parser.error("strict mode requires --run-id and --as-of")
@@ -702,6 +782,11 @@ def main():
     if lineage is not None:
         result["input_lineage"] = lineage
 
+    event_odds_block = None
+    if args.event_odds:
+        event_odds_block = collect_event_odds(now, _fx.from_args(args))
+        result["event_odds"] = event_odds_block
+
     # Ensure output directory exists
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -717,6 +802,9 @@ def main():
     # Write markdown unless --json-only
     if not args.json_only:
         md_content = generate_markdown_report(result)
+        if event_odds_block is not None:
+            section = format_event_odds_section(event_odds_block, _fx.from_args(args))
+            md_content = md_content.rstrip(NL) + NL + NL + NL.join(section)
         md_path = args.output_dir / f"exposure_posture_{timestamp}.md"
         with open(md_path, "w", encoding="utf-8") as f:
             f.write(md_content)
