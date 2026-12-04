@@ -1,0 +1,2 @@
+# Skills that vendor scripts/riskstats/riskstats.py as scripts/_riskstats.py
+# (Task 7 adds swing-candidate-metrics; no consumer yet.)
