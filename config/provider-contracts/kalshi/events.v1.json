@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "provider": "kalshi",
+  "endpoint": "events",
+  "path": "/events",
+  "query": {
+    "series_ticker": "KXFEDDECISION",
+    "status": "open",
+    "with_nested_markets": "true",
+    "limit": "1"
+  },
+  "method": "GET",
+  "response_shape": "object",
+  "contract_version": 1,
+  "recorded_on": "2026-12-04",
+  "recording": "live GET /events answer for KXFEDDECISION recorded 2026-12-04 from https://api.elections.kalshi.com/trade-api/v2; trimmed to one event and two markets",
+  "owners": [
+    "exposure-coach"
+  ],
+  "tier_notes": "Public market data, no key. Prices are dollar strings 0..1 (yes_bid_dollars, ...), counts are *_fp strings; the older cents fields are read only as a fallback. Not probed by any canary workflow; the shape is checked against the recorded fixture only.",
+  "required_fields": {
+    "events[].event_ticker": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].series_ticker": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].title": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].title": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].status": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].yes_bid_dollars": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].yes_ask_dollars": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].last_price_dollars": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].volume_fp": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].open_interest_fp": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].rules_primary": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].close_time": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    },
+    "events[].markets[].expected_expiration_time": {
+      "types": [
+        "str"
+      ],
+      "nullable": false
+    }
+  },
+  "optional_fields": [
+    "cursor",
+    "events[].sub_title",
+    "events[].category",
+    "events[].markets[].ticker",
+    "events[].markets[].subtitle",
+    "events[].markets[].rules_secondary",
+    "events[].markets[].volume_24h_fp",
+    "events[].markets[].latest_expiration_time"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "a KXFEDDECISION answer must carry at least one event"
+  },
+  "fixture_file": "fixtures/events.json"
+}

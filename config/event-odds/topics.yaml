@@ -1,0 +1,32 @@
+# Event-odds topics: the exact Kalshi series and Polymarket queries per topic, so nothing is matched
+# fuzzily at run time. Verified live 2026-12-04 (public APIs, no keys); see
+# scripts/event_odds/event_odds.py. After editing, run: python3 scripts/sync_event_odds.py
+verified: 2026-12-04
+kalshi_base_url: https://api.elections.kalshi.com/trade-api/v2
+polymarket_search_url: https://gamma-api.polymarket.com/public-search
+polymarket_events_status: active
+topics:
+  fed_decision:
+    kalshi_series: [KXFEDDECISION, KXFED]
+    polymarket_queries: ["fed decision december"]
+    min_volume_usd: 100000
+  cpi:
+    kalshi_series: [KXCPI, KXCPIYOY, KXCPICORE, KXCPICOREYOY]
+    polymarket_queries: ["cpi inflation"]
+    # Polymarket returns other countries' inflation markets too; keep events whose title matches.
+    polymarket_title_filter: '\b(US|U\.S\.)\b'
+    min_volume_usd: 10000
+  tariffs:
+    kalshi_series: [KXTARIFFRATEPRC, KXTARIFFREVENUE, KXNEWTARIFFS]
+    polymarket_queries: ["tariffs"]
+    polymarket_title_filter: '\b(US|U\.S\.|Trump|Sec\.|Section)'
+    min_volume_usd: 5000
+  government_shutdown:
+    kalshi_series: [KXGOVTSHUTDOWN, KXGOVTSHUTLENGTH, KXNUMSHUTDOWNS]
+    polymarket_queries: ["government shutdown"]
+    min_volume_usd: 10000
+  recession:
+    kalshi_series: [KXRECSSNBER, KXNBERRECESSQ, KXTECHRECESS]
+    polymarket_queries: ["recession"]
+    polymarket_title_filter: '\b(US|U\.S\.)\b'
+    min_volume_usd: 20000

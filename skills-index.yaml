@@ -778,6 +778,14 @@ skills:
     type: calculation
     requirement: not_required
     note: Synthesizes signals from other skills; pure calculation
+  - id: polymarket
+    type: market_data
+    requirement: optional
+    note: Polymarket public API, no key
+  - id: kalshi
+    type: market_data
+    requirement: optional
+    note: Kalshi public API, no key
   inputs:
   - market_breadth_report
   - uptrend_report
