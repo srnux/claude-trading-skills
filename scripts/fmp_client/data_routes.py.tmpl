@@ -1,0 +1,200 @@
+"""Per-capability data source routing: route table, env overrides and a fallback router.
+
+Each capability has an ordered chain of source ids. ``Router.fetch`` walks the chain and
+returns the first non-empty answer. Rules:
+
+* Fall back on an empty answer (None or an empty container) and on source errors whose
+  ``.kind`` is in ``FALLBACK_KINDS``.
+* Stop the chain on ``no_data`` or ``invalid``: the source answered authoritatively.
+* A source that raises ``quota`` or ``rate_limited`` is skipped for the rest of the
+  router's life (circuit open), so a run makes no second call to an exhausted source.
+* An exception without a ``.kind`` (or with an unknown kind) is a bug and propagates.
+
+This module only reads ``.kind`` from exceptions; it does not import any client.
+Overrides: ``MARKET_DATA_ROUTES="quotes=alpaca,fmp;bars_returns=fmp"``. Unknown capabilities
+or sources print an error to stderr and exit 2. ``MARKET_DATA_SOURCE=fmp`` forces FMP only
+for ``bars_levels``, ``bars_returns`` and ``quotes`` and wins over ``MARKET_DATA_ROUTES``.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import sys
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+# Source ids are plain names. Consumer-side qualifiers are kept as comments.
+DEFAULT_ROUTES: dict[str, tuple[str, ...]] = {
+    # alpaca: split-only prices that match the broker; tauric bars are split+dividend adjusted
+    "bars_levels": ("alpaca", "fmp", "tauric"),
+    # fmp: the adjClose field (dividend-adjusted)
+    "bars_returns": ("tauric", "fmp", "alpaca"),
+    "quotes": ("tauric", "alpaca", "fmp"),
+    "universe_sp500": ("fmp", "github_csv"),
+    "universe_screener": ("fmp",),
+    # fmp: earnings-calendar endpoint, filtered to the ticker
+    "earnings_next": ("tauric", "fmp", "yfinance"),
+    "earnings_calendar": ("fmp",),
+    "economic_calendar": ("fmp", "fxmacrodata"),
+    # fmp: analyst-estimates endpoint
+    "analyst": ("tauric", "fmp"),
+    "profile": ("tauric", "fmp"),
+    "statements": ("fmp",),
+    "ratios": ("fmp",),
+    "key_metrics": ("fmp",),
+    # finviz: scrape
+    "institutional": ("tauric", "fmp", "finviz"),
+    "insider": ("tauric", "fmp", "finviz"),
+    # tauric: query by company name, never by symbol alone
+    "news": ("tauric",),
+    "filing_sections": ("tauric",),
+    # tauric: series or markets/rates/yield-curve; fmp: treasury-rates
+    "rates_tbill": ("tauric", "fmp"),
+    "eu_bars": ("yfinance",),
+    "eu_earnings": ("yfinance",),
+    "fx_eurusd": ("fx",),
+    # two independent markets, shown side by side; never a fallback chain
+    "event_odds": ("kalshi", "polymarket"),
+}
+
+PARALLEL_CAPABILITIES = frozenset({"event_odds"})
+
+KNOWN_SOURCES = frozenset(
+    {
+        "alpaca",
+        "fmp",
+        "tauric",
+        "yfinance",
+        "github_csv",
+        "fxmacrodata",
+        "finviz",
+        "fx",
+        "kalshi",
+        "polymarket",
+    }
+)
+
+FALLBACK_KINDS = frozenset(
+    {"not_configured", "unsupported", "unavailable", "rate_limited", "quota", "rejected"}
+)
+STOP_KINDS = frozenset({"no_data", "invalid"})
+CIRCUIT_KINDS = frozenset({"quota", "rate_limited"})
+
+# MARKET_DATA_SOURCE=fmp keeps its meaning for these capabilities.
+_FMP_ONLY_CAPABILITIES = frozenset({"bars_levels", "bars_returns", "quotes"})
+# Capabilities whose first argument is not a ticker (news is searched by company name).
+_NO_SYMBOL_GUARD = frozenset({"news", "rates_tbill", "economic_calendar", "event_odds"})
+
+_US_SYMBOL_RE = re.compile(r"^[A-Z]{1,5}(?:[.-][A-Z])?$")
+
+
+def is_tauric_symbol(symbol: str) -> bool:
+    """True for symbols Tauric can serve (US equities and ETFs); same rule as Alpaca."""
+    return bool(symbol) and bool(_US_SYMBOL_RE.match(symbol))
+
+
+def _die(message: str) -> None:
+    print(f"error: MARKET_DATA_ROUTES: {message}", file=sys.stderr)
+    raise SystemExit(2)
+
+
+def _parse_overrides(text: str) -> dict[str, tuple[str, ...]]:
+    overrides: dict[str, tuple[str, ...]] = {}
+    for part in text.split(";"):
+        part = part.strip()
+        if not part:
+            continue
+        capability, sep, chain = part.partition("=")
+        capability = capability.strip()
+        if not sep:
+            _die(f"expected capability=source,source in {part!r}")
+        if capability not in DEFAULT_ROUTES:
+            _die(f"unknown capability {capability!r}")
+        sources = tuple(s.strip() for s in chain.split(",") if s.strip())
+        if not sources:
+            _die(f"no sources for capability {capability!r}")
+        for source in sources:
+            if source not in KNOWN_SOURCES:
+                _die(f"unknown source {source!r} for capability {capability!r}")
+        overrides[capability] = sources
+    return overrides
+
+
+def resolve_chain(capability: str, env: Mapping[str, str] = os.environ) -> tuple[str, ...]:
+    """The ordered source chain for a capability after applying env overrides."""
+    if capability not in DEFAULT_ROUTES:
+        raise ValueError(f"unknown capability {capability!r}")
+    overrides = _parse_overrides(env.get("MARKET_DATA_ROUTES", ""))
+    if (
+        env.get("MARKET_DATA_SOURCE", "").strip().lower() == "fmp"
+        and capability in _FMP_ONLY_CAPABILITIES
+    ):
+        return ("fmp",)
+    return overrides.get(capability, DEFAULT_ROUTES[capability])
+
+
+@dataclass
+class RoutedResult:
+    data: Any
+    source: str | None
+    notes: list[str] = field(default_factory=list)
+
+
+def _is_empty(data: Any) -> bool:
+    if data is None:
+        return True
+    return isinstance(data, (list, tuple, dict, set, str)) and len(data) == 0
+
+
+class Router:
+    """Walk a capability's source chain; sources are callables returning data or None."""
+
+    def __init__(
+        self, sources: dict[str, Callable[..., Any]], env: Mapping[str, str] = os.environ
+    ) -> None:
+        self._sources = dict(sources)
+        self._env = env
+        self._open: set[str] = set()
+
+    def fetch(self, capability: str, *args: Any, **kw: Any) -> RoutedResult:
+        if capability in PARALLEL_CAPABILITIES:
+            raise ValueError(f"{capability} is a parallel capability: call each source directly")
+        chain = resolve_chain(capability, self._env)
+        symbol = args[0] if args else kw.get("symbol")
+        notes: list[str] = []
+        for name in chain:
+            if name in self._open:
+                notes.append(f"{name}: skipped (circuit open)")
+                continue
+            if (
+                name == "tauric"
+                and capability not in _NO_SYMBOL_GUARD
+                and isinstance(symbol, str)
+                and not is_tauric_symbol(symbol)
+            ):
+                notes.append("tauric: skipped (non-US symbol)")
+                continue
+            source = self._sources.get(name)
+            if source is None:
+                notes.append(f"{name}: not_configured")
+                continue
+            try:
+                data = source(*args, **kw)
+            except Exception as exc:  # noqa: BLE001 - only .kind-bearing errors are handled
+                kind = getattr(exc, "kind", None)
+                if kind in FALLBACK_KINDS:
+                    notes.append(f"{name}: {kind}")
+                    if kind in CIRCUIT_KINDS:
+                        self._open.add(name)
+                    continue
+                if kind in STOP_KINDS:
+                    notes.append(f"{name}: {kind}")
+                    return RoutedResult(None, None, notes)
+                raise
+            if _is_empty(data):
+                notes.append(f"{name}: empty")
+                continue
+            return RoutedResult(data, name, notes)
+        return RoutedResult(None, None, notes)
