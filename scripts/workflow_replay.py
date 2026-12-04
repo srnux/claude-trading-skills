@@ -4009,6 +4009,21 @@ def _swing_candidate_metrics(
         if missing:
             raise ReplayError(f"candidate metrics for {ticker} missing fields: {missing}")
         gate_keys |= _SWING_GATE_KEYS & set(block)
+        var95, es95 = block.get("var95"), block.get("es95")
+        if var95 is not None:
+            _require_finite_number(var95, f"{ticker} var95")
+            if var95 < 0:
+                raise ReplayError(
+                    f"candidate metrics {ticker} var95 {var95} must be a positive loss "
+                    "(one-day, historical 95%)"
+                )
+        if var95 is not None and es95 is not None:
+            _require_finite_number(es95, f"{ticker} es95")
+            if es95 < var95:
+                raise ReplayError(
+                    f"candidate metrics {ticker} es95 {es95} is below var95 {var95}; "
+                    "expected shortfall is at least the VaR loss"
+                )
         close = _require_finite_number(block["last_close"], f"{ticker} last_close", minimum=0)
         if rate is not None and block["last_close_eur"] != round(close / rate, 2):
             raise ReplayError(
