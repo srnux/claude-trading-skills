@@ -162,6 +162,13 @@ def test_daily_bars_no_data_returns_none():
     assert client.daily_bars("ZZZZ", 10) is None
 
 
+@pytest.mark.parametrize("days", [0, -5])
+def test_daily_bars_without_days_is_no_data_and_makes_no_request(days):
+    client, calls = _client([])
+    assert client.daily_bars("AAPL", days) is None
+    assert not calls
+
+
 @pytest.mark.parametrize(
     "status,code,kind",
     [

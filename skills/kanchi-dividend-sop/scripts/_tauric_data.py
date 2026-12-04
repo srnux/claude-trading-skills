@@ -318,6 +318,8 @@ class TauricData:
         ``provisional_dates`` (unsettled bars, kept in ``rows``), ``missing_sessions`` and
         ``complete``. A bar with a null close is dropped and counted as missing.
         """
+        if days <= 0:  # nothing to ask for; a no_data answer, so the router tries the next source
+            return None
         end = datetime.now(timezone.utc).date()
         span = int(math.ceil(days * 365 / 252))  # calendar days for `days` sessions
         core_floor = end - timedelta(days=span - 1)
