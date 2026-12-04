@@ -228,87 +228,87 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 <!-- skills-index:start name="api-matrix" -->
 <!-- This table is auto-generated from skills-index.yaml by scripts/generate_catalog_from_index.py. Do not edit by hand — edit the index and re-run the generator. -->
 
-| Skill | FMP API | FINVIZ Elite | Alpaca | Notes |
-|-------|---------|--------------|--------|-------|
-| **Backtest Expert** | ❌ Not used | ❌ Not used | ❌ Not used | User provides strategy parameters |
-| **Breadth Chart Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
-| **Breakout Trade Planner** | ❌ Not used | ❌ Not used | ❌ Not used | Consumes VCP screener output; pure calculation + Alpaca order templates |
-| **CANSLIM Screener** | ✅ Required | ❌ Not used | ❌ Not used | US stock fundamentals via FMP |
-| **COT Contrarian Detector** | ✅ Required | ❌ Not used | ❌ Not used | CFTC COT data via FMP; requires Premium+ plan |
-| **Contrarian Setup Gate** | ❌ Not used | ❌ Not used | ❌ Not used | Reads the three upstream contrarian-pipeline report JSONs; works offline |
-| **Crypto Regime Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Free public API, no key; universe, price history, BTC dominance; Public futures endpoint for perp funding; component skipped if unreachable; Offline snapshot path (--input-json); schema in references |
-| **Data Quality Checker** | ❌ Not used | ❌ Not used | ❌ Not used | Local markdown validation; works offline |
-| **Dividend Growth Pullback Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
-| **Downtrend Duration Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Duration analysis from market data; pure calculation |
-| **Drawdown Circuit Breaker** | ❌ Not used | ❌ Not used | ❌ Not used | Reads trader-memory-core thesis YAML files; pure calculation, works offline |
-| **Dual Axis Skill Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring + optional LLM review |
-| **Earnings Calendar** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Earnings Trade Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Economic Calendar Fetcher** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Edge Candidate Agent** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional OHLCV via FMP for edge ticket export |
-| **Edge Concept Synthesizer** | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes detector tickets and hints into edge concepts |
-| **Edge Hint Extractor** | ❌ Not used | ❌ Not used | ❌ Not used | Extracts hints from observations/news; pure calculation |
-| **Edge Pipeline Orchestrator** | ❌ Not used | ❌ Not used | ❌ Not used | Orchestrates edge pipeline subskills via subprocess |
-| **Edge Signal Aggregator** | ❌ Not used | ❌ Not used | ❌ Not used | Aggregates signals from edge-finding skills |
-| **Edge Strategy Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Converts edge concepts into strategy drafts |
-| **Edge Strategy Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring on local YAML drafts |
-| **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation |
-| **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | Daily QQQ/SPY OHLCV via FMP |
-| **FXMacroData Calendar** | ❌ Not used | ❌ Not used | ❌ Not used | FXMacroData REST API; public USD calendar rows work without a key |
-| **Finviz Screener** | ❌ Not used | 🟡 Optional | ❌ Not used | FINVIZ Elite API |
-| **Futures Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; consumes contrarian-setup-gate's READY_FOR_PLAN report or explicit direction/entry/stop flags; works offline |
-| **IBD Distribution Day Monitor** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Institutional Flow Tracker** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Intraday Alerts** | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance chart endpoint, no key (unofficial, delayed, can lag); Free Stooq CSV quotes as an alternative source; intraday-exit-planner plan report for stop, target and flat-by alerts |
-| **Intraday Entry Timer** | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance 1-minute and 5-minute bars, no key (unofficial, can lag); intraday-scanner report for the watchlist command |
-| **Intraday Exit Planner** | ❌ Not used | ❌ Not used | ❌ Not used | intraday-entry-timer report, or explicit entry and opening-range flags; Free Yahoo Finance bars, only for an ATR stop |
-| **Intraday Scanner** | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance chart and spark endpoints, no key (unofficial, can lag); Nasdaq Trader public symbol directories for the universe |
-| **Intraday Time Machine** | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance 60 days of 5-minute bars, no key (unofficial, can lag); intraday-exit-planner plan report, or the plan as flags |
-| **Kanchi Dividend Review Monitor** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Dividend / price monitoring via FMP |
-| **Kanchi Dividend SOP** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | US dividend stock data via FMP |
-| **Kanchi Dividend US Tax Accounting** | ❌ Not used | ❌ Not used | ❌ Not used | US tax workflow guidance; pure calculation |
-| **MT5 Robot Tester** | ❌ Not used | ❌ Not used | ❌ Not used | Local Windows MT5 terminal, EA and set files, and broker tick data; no API key; Offline report parsing, gates, metrics, checkpoints, and learning aggregation |
-| **Macro Regime Detector** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional FMP market and Treasury data; unavailable ETF history falls back to yfinance |
-| **Market Breadth Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | TraderMonty public CSV; no API key required |
-| **Market Environment Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | Global market data via WebSearch / WebFetch; Optional chart image inputs for technical interpretation |
-| **Market News Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Web search / fetch |
-| **Market Top Detector** | ❌ Not used | ❌ Not used | ❌ Not used | Public market data CSVs; no API key required |
-| **News Reaction Failure Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | Historical EOD price data; per-symbol coverage varies (ETF proxy fallback documented) |
-| **Options Strategy Advisor** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **PEAD Screener** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Pair Trade Screener** | ✅ Required | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Parabolic Short Trade Planner** | ✅ Required | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
-| **Portfolio Manager** | ❌ Not used | ❌ Not used | ✅ Required | Alpaca brokerage MCP/API |
-| **Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
-| **Pre-Trade Discipline Gate** | ❌ Not used | ❌ Not used | ❌ Not used | Reads local checklist, workflow artifacts, and trader-memory-core state; works offline |
-| **Residual Edge Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Analyzes aligned local CSV and JSON inputs; works offline |
-| **Scenario Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Headline / news search via WebSearch |
-| **Sector Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
-| **Signal Postmortem** | ❌ Not used | ❌ Not used | ❌ Not used | Postmortem framework; pure calculation |
-| **Skill Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Generates skill scaffolding from idea specs |
-| **Skill Idea Miner** | ❌ Not used | ❌ Not used | ❌ Not used | Mines session logs for skill ideas |
-| **Skill Integration Tester** | ❌ Not used | ❌ Not used | ❌ Not used | Validates multi-skill workflow contracts |
-| **Stanley Druckenmiller Investment** | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes outputs from upstream skills; pure calculation |
-| **Stockbee 20% Study** | ✅ Required | ❌ Not used | ❌ Not used | Live US universe, daily OHLCV, symbol profile, and optional historical backfill data |
-| **Stockbee Episodic Pivot Analyzer** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional OHLCV/profile enrichment via Financial Modeling Prep |
-| **Stockbee Exhaustion Hammer Screener** | ✅ Required | ❌ Not used | ❌ Not used | Live US universe, daily OHLCV, and optional quote-derived near-close bar via Financial Modeling Prep |
-| **Stockbee Momentum Burst Screener** | ✅ Required | ❌ Not used | ❌ Not used | Live US universe and daily OHLCV via Financial Modeling Prep |
-| **Stockbee Setup Fluency Trainer** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep daily OHLCV for automatic outcome updates when local prices are unavailable |
-| **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
-| **Technical Analyst** | 🟡 Optional | ❌ Not used | ❌ Not used | Optional weekly OHLCV fallback for contrarian confirmation (Shapiro step 3) |
-| **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
-| **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |
-| **Trade Performance Coach** | ❌ Not used | ❌ Not used | ❌ Not used | Works from local trader-memory / postmortem / journal records; no network or paid API required |
-| **Trader Memory Core** | 🟡 Optional | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
-| **Trading Skills Navigator** | ❌ Not used | ❌ Not used | ❌ Not used | Reads local skills-index.yaml + workflows/*.yaml (or bundled snapshot); no network |
-| **US Market Bubble Detector** | ❌ Not used | ❌ Not used | ❌ Not used | User provides indicators |
-| **US Stock Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | User provides data |
-| **US Undervalued Growth Screener** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Claude Code-native direct REST path using FMP_API_KEY. Bulk responses are cached and written to local artifacts; only compact screening results are returned to the model. Plan-gated bulk endpoints use bounded per-symbol fallbacks. |
-| **Uptrend Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | Monty Uptrend Ratio Dashboard CSV; no API key required |
-| **VCP Screener** | ✅ Required | ❌ Not used | ❌ Not used | S&P 500 OHLCV via FMP |
-| **Value Dividend Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | Financial Modeling Prep API |
-| **Weekly Performance Digest** | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
-| **manifoldbt Backtester** | ❌ Not used | ❌ Not used | ❌ Not used | pip install manifoldbt; free tier covers this skill, no API key; CSV or Parquet with timestamp, open, high, low, close, volume |
+| Skill | FMP API | FINVIZ Elite | Alpaca | Tauric | Notes |
+|-------|---------|--------------|--------|--------|-------|
+| **Backtest Expert** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | User provides strategy parameters |
+| **Breadth Chart Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
+| **Breakout Trade Planner** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Consumes VCP screener output; pure calculation + Alpaca order templates |
+| **CANSLIM Screener** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | US stock fundamentals via FMP |
+| **COT Contrarian Detector** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | CFTC COT data via FMP; requires Premium+ plan |
+| **Contrarian Setup Gate** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Reads the three upstream contrarian-pipeline report JSONs; works offline |
+| **Crypto Regime Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Free public API, no key; universe, price history, BTC dominance; Public futures endpoint for perp funding; component skipped if unreachable; Offline snapshot path (--input-json); schema in references |
+| **Data Quality Checker** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Local markdown validation; works offline |
+| **Dividend Growth Pullback Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Downtrend Duration Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Duration analysis from market data; pure calculation |
+| **Drawdown Circuit Breaker** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Reads trader-memory-core thesis YAML files; pure calculation, works offline |
+| **Dual Axis Skill Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring + optional LLM review |
+| **Earnings Calendar** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Earnings Trade Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Economic Calendar Fetcher** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Edge Candidate Agent** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Optional OHLCV via FMP for edge ticket export |
+| **Edge Concept Synthesizer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes detector tickets and hints into edge concepts |
+| **Edge Hint Extractor** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Extracts hints from observations/news; pure calculation |
+| **Edge Pipeline Orchestrator** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Orchestrates edge pipeline subskills via subprocess |
+| **Edge Signal Aggregator** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Aggregates signals from edge-finding skills |
+| **Edge Strategy Designer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Converts edge concepts into strategy drafts |
+| **Edge Strategy Reviewer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Deterministic scoring on local YAML drafts |
+| **Exposure Coach** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes signals from other skills; pure calculation |
+| **FTD Detector** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Daily QQQ/SPY OHLCV via FMP |
+| **FXMacroData Calendar** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | FXMacroData REST API; public USD calendar rows work without a key |
+| **Finviz Screener** | ❌ Not used | 🟡 Optional | ❌ Not used | ❌ Not used | FINVIZ Elite API |
+| **Futures Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; consumes contrarian-setup-gate's READY_FOR_PLAN report or explicit direction/entry/stop flags; works offline |
+| **IBD Distribution Day Monitor** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Institutional Flow Tracker** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Intraday Alerts** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance chart endpoint, no key (unofficial, delayed, can lag); Free Stooq CSV quotes as an alternative source; intraday-exit-planner plan report for stop, target and flat-by alerts |
+| **Intraday Entry Timer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance 1-minute and 5-minute bars, no key (unofficial, can lag); intraday-scanner report for the watchlist command |
+| **Intraday Exit Planner** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | intraday-entry-timer report, or explicit entry and opening-range flags; Free Yahoo Finance bars, only for an ATR stop |
+| **Intraday Scanner** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance chart and spark endpoints, no key (unofficial, can lag); Nasdaq Trader public symbol directories for the universe |
+| **Intraday Time Machine** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Free Yahoo Finance 60 days of 5-minute bars, no key (unofficial, can lag); intraday-exit-planner plan report, or the plan as flags |
+| **Kanchi Dividend Review Monitor** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | ❌ Not used | Dividend / price monitoring via FMP |
+| **Kanchi Dividend SOP** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | 🟡 Optional | US dividend stock data via FMP |
+| **Kanchi Dividend US Tax Accounting** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | US tax workflow guidance; pure calculation |
+| **MT5 Robot Tester** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Local Windows MT5 terminal, EA and set files, and broker tick data; no API key; Offline report parsing, gates, metrics, checkpoints, and learning aggregation |
+| **Macro Regime Detector** | 🟡 Optional | ❌ Not used | ❌ Not used | 🟡 Optional | Optional FMP market and Treasury data; unavailable ETF history falls back to yfinance |
+| **Market Breadth Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | TraderMonty public CSV; no API key required |
+| **Market Environment Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Global market data via WebSearch / WebFetch; Optional chart image inputs for technical interpretation |
+| **Market News Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Web search / fetch |
+| **Market Top Detector** | ❌ Not used | ❌ Not used | ❌ Not used | 🟡 Optional | Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES |
+| **News Reaction Failure Analyzer** | ✅ Required | ❌ Not used | ❌ Not used | ❌ Not used | Historical EOD price data; per-symbol coverage varies (ETF proxy fallback documented) |
+| **Options Strategy Advisor** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
+| **PEAD Screener** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Pair Trade Screener** | ✅ Required | ❌ Not used | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
+| **Parabolic Short Trade Planner** | ✅ Required | ❌ Not used | 🟡 Optional | 🟡 Optional | Financial Modeling Prep API |
+| **Portfolio Manager** | ❌ Not used | ❌ Not used | ✅ Required | ❌ Not used | Alpaca brokerage MCP/API |
+| **Position Sizer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
+| **Pre-Trade Discipline Gate** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Reads local checklist, workflow artifacts, and trader-memory-core state; works offline |
+| **Residual Edge Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Analyzes aligned local CSV and JSON inputs; works offline |
+| **Scenario Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Headline / news search via WebSearch |
+| **Sector Analyst** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Chart screenshot input |
+| **Signal Postmortem** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Postmortem framework; pure calculation |
+| **Skill Designer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Generates skill scaffolding from idea specs |
+| **Skill Idea Miner** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Mines session logs for skill ideas |
+| **Skill Integration Tester** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Validates multi-skill workflow contracts |
+| **Stanley Druckenmiller Investment** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Synthesizes outputs from upstream skills; pure calculation |
+| **Stockbee 20% Study** | ✅ Required | ❌ Not used | ❌ Not used | ❌ Not used | Live US universe, daily OHLCV, symbol profile, and optional historical backfill data |
+| **Stockbee Episodic Pivot Analyzer** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Optional OHLCV/profile enrichment via Financial Modeling Prep |
+| **Stockbee Exhaustion Hammer Screener** | ✅ Required | ❌ Not used | ❌ Not used | ❌ Not used | Live US universe, daily OHLCV, and optional quote-derived near-close bar via Financial Modeling Prep |
+| **Stockbee Momentum Burst Screener** | ✅ Required | ❌ Not used | ❌ Not used | ❌ Not used | Live US universe and daily OHLCV via Financial Modeling Prep |
+| **Stockbee Setup Fluency Trainer** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Financial Modeling Prep daily OHLCV for automatic outcome updates when local prices are unavailable |
+| **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
+| **Technical Analyst** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Optional weekly OHLCV fallback for contrarian confirmation (Shapiro step 3) |
+| **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
+| **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |
+| **Trade Performance Coach** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Works from local trader-memory / postmortem / journal records; no network or paid API required |
+| **Trader Memory Core** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
+| **Trading Skills Navigator** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Reads local skills-index.yaml + workflows/*.yaml (or bundled snapshot); no network |
+| **US Market Bubble Detector** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | User provides indicators |
+| **US Stock Analysis** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | User provides data |
+| **US Undervalued Growth Screener** | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | 🟡 Optional | Claude Code-native direct REST path using FMP_API_KEY. Bulk responses are cached and written to local artifacts; only compact screening results are returned to the model. Plan-gated bulk endpoints use bounded per-symbol fallbacks. |
+| **Uptrend Analyzer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Monty Uptrend Ratio Dashboard CSV; no API key required |
+| **VCP Screener** | ✅ Required | ❌ Not used | ❌ Not used | 🟡 Optional | S&P 500 OHLCV via FMP |
+| **Value Dividend Screener** | ✅ Required | 🟡 Optional (Recommended) | ❌ Not used | 🟡 Optional | Financial Modeling Prep API |
+| **Weekly Performance Digest** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Pure calculation; works offline |
+| **manifoldbt Backtester** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | pip install manifoldbt; free tier covers this skill, no API key; CSV or Parquet with timestamp, open, high, low, close, volume |
 <!-- skills-index:end name="api-matrix" -->
 
 > Note: a skill listed as `❌ Not used` for FMP / FINVIZ / Alpaca may still need WebSearch, public CSVs, chart screenshots, or other non-paid inputs. See each skill's full `integrations[]` entry in `skills-index.yaml` for the complete picture.
@@ -363,6 +363,44 @@ export ALPACA_DATA_FEED=iex     # default sip; a 403 retries once on iex
 ```
 Tests default to `MARKET_DATA_SOURCE=fmp` via the root `conftest.py`, so they
 never reach the live Alpaca API.
+
+**Tauric (optional market data):**
+```bash
+# Key: the environment variable first, then the "tauric" field of
+# $TRADINGAGENTS_HOME/credentials.json (default ~/.tauric/tradingagents/credentials.json)
+export TAURIC_API_KEY=your_key_here
+```
+The generated clients vendor `_tauric_data.py` (stdlib only; base URL `https://api.tauric.ai`,
+`Authorization: Bearer <key>`, never printed). With no key, nothing changes: every client keeps
+its Alpaca then FMP then yfinance behaviour.
+
+**Route table and `MARKET_DATA_ROUTES`:** each capability has an ordered source chain; a source that
+is not configured, unsupported, unavailable, rate limited, over quota, rejected or empty hands over
+to the next. Defaults (Tauric first entries are provisional until the evals confirm them):
+
+| Capability | Default chain |
+|---|---|
+| `bars_levels` (levels, stops, patterns, volume) | alpaca, fmp, tauric |
+| `bars_returns` (returns, volatility, VaR, beta) | tauric, fmp (adjClose), alpaca |
+| `quotes` | tauric, alpaca, fmp |
+| `universe_sp500` | fmp, github_csv |
+| `universe_screener` | fmp |
+| `earnings_next` (one ticker) | tauric, fmp (earnings-calendar), yfinance |
+| `earnings_calendar` (market-wide) | fmp |
+| `economic_calendar` | fmp, fxmacrodata |
+| `analyst` | tauric, fmp (analyst-estimates) |
+| `profile` | tauric, fmp |
+| `news` (company name, never a bare ticker) | tauric |
+
+```bash
+# Override one or more chains: capability=source,source;capability=source
+export MARKET_DATA_ROUTES="quotes=alpaca,fmp;bars_returns=fmp"
+```
+An unknown capability or source prints an error and exits 2. `MARKET_DATA_SOURCE=fmp` keeps its
+meaning (FMP only for bars and quotes) and wins over `MARKET_DATA_ROUTES` for those two. Tests
+clear `TAURIC_API_KEY` and point `TRADINGAGENTS_HOME` at an empty directory (root `conftest.py`).
+The weekly Tauric contract canary (`.github/workflows/tauric-contract-canary.yml`) needs a
+`TAURIC_API_KEY` repository secret and skips cleanly while it is absent.
 
 #### API Pricing and Access
 

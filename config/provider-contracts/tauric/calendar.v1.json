@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "provider": "tauric",
+  "endpoint": "calendar",
+  "path": "/v1/securities/LH/calendar",
+  "query": {},
+  "method": "GET",
+  "response_shape": "object",
+  "contract_version": 1,
+  "recorded_on": "2026-12-04",
+  "recording": "live /v1/securities/LH/calendar answer recorded 2026-12-04; instrument trimmed, dividends cut to 2",
+  "owners": [
+    "pead-screener",
+    "earnings-trade-analyzer",
+    "ibd-distribution-day-monitor",
+    "vcp-screener",
+    "parabolic-short-trade-planner",
+    "ftd-detector",
+    "canslim-screener",
+    "macro-regime-detector",
+    "market-top-detector",
+    "us-undervalued-growth-screener",
+    "earnings-calendar",
+    "economic-calendar-fetcher",
+    "institutional-flow-tracker",
+    "cot-contrarian-detector",
+    "value-dividend-screener",
+    "dividend-growth-pullback-screener",
+    "kanchi-dividend-sop"
+  ],
+  "tier_notes": "Per-ticker calendar (no market-wide window); a current answer recorded 2026-12-04, so only shapes are compared.",
+  "required_fields": {
+    "earnings.earnings_date": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    },
+    "earnings.eps_estimate": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "earnings.revenue_estimate": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "earnings_status.complete": {
+      "types": [
+        "bool"
+      ],
+      "nullable": true
+    },
+    "dividends": {
+      "types": [
+        "list"
+      ],
+      "nullable": false
+    }
+  },
+  "optional_fields": [
+    "instrument",
+    "earnings_status",
+    "dividends_status",
+    "dividends[].ex_date",
+    "dividends[].amount"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "LH calendar must never be empty"
+  },
+  "fixture_file": "fixtures/calendar.json"
+}

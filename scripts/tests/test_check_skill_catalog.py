@@ -33,7 +33,7 @@ def _skill(
     }
 
 
-def _api_values(requirement: str | None, locale: str) -> tuple[str, str, str]:
+def _api_values(requirement: str | None, locale: str) -> tuple[str, str, str, str]:
     cells = {
         "en": {
             "required": "Required",
@@ -50,7 +50,7 @@ def _api_values(requirement: str | None, locale: str) -> tuple[str, str, str]:
             None: "-",
         },
     }
-    return cells[locale][requirement], cells[locale][None], cells[locale][None]
+    return cells[locale][requirement], cells[locale][None], cells[locale][None], cells[locale][None]
 
 
 def _catalog(locale: str, requirement: str | None = "required") -> str:
@@ -60,7 +60,7 @@ def _catalog(locale: str, requirement: str | None = "required") -> str:
         category_header = "| Skill | Description | API Requirements |"
         category_end = "## Which Skill Should I Use?"
         api_heading = "## API Requirements Matrix"
-        api_header = "| Skill | FMP | FINVIZ Elite | Alpaca |"
+        api_header = "| Skill | FMP | FINVIZ Elite | Alpaca | Tauric |"
         weekly_description = r"Workflow \| publication helper"
     else:
         count = "全2個のClaude Trading Skillsを掲載しています。"
@@ -68,7 +68,7 @@ def _catalog(locale: str, requirement: str | None = "required") -> str:
         category_header = "| スキル | 説明 | API要件 |"
         category_end = "## どのスキルを使うべき？"
         api_heading = "## API要件マトリクス"
-        api_header = "| スキル | FMP | FINVIZ Elite | Alpaca |"
+        api_header = "| スキル | FMP | FINVIZ Elite | Alpaca | Tauric |"
         weekly_description = r"ワークフロー \| 公開補助"
     values = _api_values(requirement, locale)
     return f"""# Catalog
@@ -90,9 +90,9 @@ This recommendation table is outside canonical completeness checks.
 {api_heading}
 
 {api_header}
-|---|---|---|---|
-| Alpha Skill | {values[0]} | {values[1]} | {values[2]} |
-| Beta Skill | {values[1]} | {values[1]} | {values[2]} |
+|---|---|---|---|---|
+| Alpha Skill | {values[0]} | {values[1]} | {values[2]} | {values[3]} |
+| Beta Skill | {values[1]} | {values[1]} | {values[2]} | {values[3]} |
 """
 
 
@@ -223,8 +223,8 @@ def test_weekly_trade_strategy_has_exact_category_only_contract(tmp_path: Path) 
     _replace(
         tmp_path,
         "en",
-        "| Beta Skill | -- | -- | -- |",
-        "| Beta Skill | -- | -- | -- |\n| Weekly Trade Strategy | -- | -- | -- |",
+        "| Beta Skill | -- | -- | -- | -- |",
+        "| Beta Skill | -- | -- | -- | -- |\n| Weekly Trade Strategy | -- | -- | -- | -- |",
     )
     with pytest.raises(CatalogError, match="not allowed in the API matrix"):
         validate_catalogs(tmp_path)

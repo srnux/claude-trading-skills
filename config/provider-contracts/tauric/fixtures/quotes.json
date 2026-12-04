@@ -1,0 +1,67 @@
+{
+  "object": "list",
+  "next_cursor": null,
+  "data": [
+    {
+      "instrument": {
+        "key": "security:LH",
+        "name": "LABCORP HOLDINGS INC.",
+        "currency": "USD",
+        "venue": "XNYS"
+      },
+      "quote_kind": "snapshot",
+      "price": 381.44,
+      "price_basis": "unadjusted",
+      "price_time": "2026-12-04T17:32:06.000000Z",
+      "refreshed_at": "2026-12-04T17:32:07.994247Z",
+      "stale": false,
+      "price_age_seconds": 1,
+      "session_date": "2026-12-04",
+      "day": {
+        "kind": "session",
+        "date": "2026-12-04",
+        "open": 379.81,
+        "high": 385.51,
+        "low": 377.26,
+        "volume": 114414,
+        "turnover": null
+      },
+      "previous_close": {
+        "value": 376.57,
+        "date": "2026-12-03"
+      },
+      "change": {
+        "absolute": 4.87,
+        "absolute_unit": null,
+        "percent": 1.2933,
+        "from_value": 376.57,
+        "from_period": {
+          "start": "2026-12-03",
+          "end": "2026-12-03",
+          "kind": "calendar_day",
+          "label": "2026-12-03"
+        },
+        "to_value": 381.44,
+        "to_period": {
+          "start": "2026-12-04",
+          "end": "2026-12-04",
+          "kind": "calendar_day",
+          "label": "2026-12-04"
+        },
+        "basis": "previous_close",
+        "field_states": {}
+      },
+      "range_52w": {
+        "high": 385.51,
+        "low": 245.0
+      },
+      "market_state": "regular",
+      "market_cap": 30988763136,
+      "market_cap_basis": "stated",
+      "shares_outstanding": 81200000,
+      "avg_volume": 757980,
+      "key": "security:LH"
+    }
+  ],
+  "errors": []
+}

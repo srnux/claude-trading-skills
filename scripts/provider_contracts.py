@@ -22,6 +22,7 @@ anomaly/severity table, and the manual fixture-refresh procedure.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,16 +46,18 @@ class ContractLoadError(Exception):
 FATAL = "fatal"
 DEPRECATION = "deprecation"
 
+_CREDENTIAL_RE = re.compile(r"bearer\s|authorization|api[_-]?key", re.IGNORECASE)
 _APIKEY_RE = re.compile(r"([?&](?:apikey|api_key)=)[^&\s]+", re.IGNORECASE)
+_BEARER_RE = re.compile(r"(Bearer\s+)[^\s\"',;]+", re.IGNORECASE)
 
 
 def redact_url(url: str) -> str:
-    """Replace any ``apikey=`` / ``api_key=`` query value with ``REDACTED``.
+    """Mask ``apikey=`` / ``api_key=`` query values and Bearer tokens with ``REDACTED``.
 
     Applied to every URL before it is logged or written to a report so the
-    FMP key never leaks into stderr or a committed/uploaded artifact.
+    FMP or Tauric key never leaks into stderr or a committed/uploaded artifact.
     """
-    return _APIKEY_RE.sub(r"\1REDACTED", url)
+    return _BEARER_RE.sub(r"\1REDACTED", _APIKEY_RE.sub(r"\1REDACTED", url))
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,11 @@ class Contract:
     known_gaps: list[dict[str, Any]]
     non_empty: dict[str, Any]
     fixture: list[dict[str, Any]]
+    method: str = "GET"
+    body: dict[str, Any] | None = None
+    # "list" (FMP: the response body is a list of rows) or "object" (Tauric: the body is one
+    # object, validated as a single row; nested fields use dotted paths, ``items[].f`` for lists).
+    response_shape: str = "list"
 
 
 def _type_name(value: Any) -> str:
@@ -130,6 +138,39 @@ def _type_name(value: Any) -> str:
     return type(value).__name__
 
 
+def _load_fixture(file_path: Path, data: dict[str, Any]) -> list[Any]:
+    """Inline ``fixture`` rows, or one recorded answer from ``fixture_file`` (relative path)."""
+    ref = data.get("fixture_file")
+    if not ref:
+        return list(data.get("fixture") or [])
+    target = file_path.parent / str(ref)
+    try:
+        return [json.loads(target.read_text(encoding="utf-8"))]
+    except (OSError, ValueError) as exc:
+        raise ContractLoadError(f"{file_path}: cannot read fixture_file {ref!r} ({exc})") from exc
+
+
+def _resolve(row: Any, path: str) -> list[Any] | None:
+    """Values at a dotted path (``a.b``; ``a[].b`` fans out over a list). ``None`` if absent."""
+    values = [row]
+    for segment in path.split("."):
+        many = segment.endswith("[]")
+        key = segment[:-2] if many else segment
+        nxt: list[Any] = []
+        for value in values:
+            if not isinstance(value, dict) or key not in value:
+                return None
+            item = value[key]
+            if many:
+                if not isinstance(item, list):
+                    return None
+                nxt.extend(item)
+            else:
+                nxt.append(item)
+        values = nxt
+    return values
+
+
 def _contract_from_data(file_path: Path, data: dict[str, Any]) -> Contract:
     return Contract(
         file_path=file_path,
@@ -148,44 +189,59 @@ def _contract_from_data(file_path: Path, data: dict[str, Any]) -> Contract:
         legacy_aliases=dict(data.get("legacy_aliases") or {}),
         known_gaps=list(data.get("known_gaps") or []),
         non_empty=dict(data.get("non_empty") or {}),
-        fixture=list(data.get("fixture") or []),
+        fixture=_load_fixture(file_path, data),
+        method=str(data.get("method", "GET")).upper(),
+        body=dict(data["body"]) if isinstance(data.get("body"), dict) else None,
+        response_shape=str(data.get("response_shape", "list")),
     )
 
 
-def load_contracts(root: Path | str | None = None) -> dict[str, Contract]:
+def provider_names(root: Path | str | None = None) -> list[str]:
+    """Provider directory names under ``config/provider-contracts/`` (sorted)."""
+    base = Path(root) if root is not None else ROOT
+    contracts_dir = base / "config" / "provider-contracts"
+    if not contracts_dir.is_dir():
+        return []
+    return sorted(p.name for p in contracts_dir.iterdir() if p.is_dir())
+
+
+def load_provider_contracts(
+    root: Path | str | None = None, provider: str = "fmp"
+) -> dict[str, Contract]:
     """Load every ``config/provider-contracts/<provider>/*.v*.json`` file.
 
     Keyed by ``endpoint`` (the JSON file's ``endpoint`` field, which matches
     the contract file's stem minus the ``.vN`` suffix). Returns an empty
-    dict when the directory tree does not exist or holds no contract files.
+    dict when the provider directory does not exist or holds no contract files.
 
     Raises ``ContractLoadError`` (naming the offending file) on malformed JSON
     or when two contract files declare the same ``endpoint`` — either is a
     data-authoring bug the caller should surface as a clean error, not a
     traceback.
     """
-    import json
-
     base = Path(root) if root is not None else ROOT
-    contracts_dir = base / "config" / "provider-contracts"
+    provider_dir = base / "config" / "provider-contracts" / provider
     contracts: dict[str, Contract] = {}
-    if not contracts_dir.is_dir():
+    if not provider_dir.is_dir():
         return contracts
-    for provider_dir in sorted(p for p in contracts_dir.iterdir() if p.is_dir()):
-        for file_path in sorted(provider_dir.glob("*.v*.json")):
-            try:
-                data = json.loads(file_path.read_text(encoding="utf-8"))
-            except json.JSONDecodeError as exc:
-                raise ContractLoadError(f"{file_path}: malformed JSON ({exc})") from exc
-            contract = _contract_from_data(file_path, data)
-            if contract.endpoint in contracts:
-                other = contracts[contract.endpoint].file_path
-                raise ContractLoadError(
-                    f"duplicate endpoint '{contract.endpoint}': {other} and {file_path} "
-                    "both declare it"
-                )
-            contracts[contract.endpoint] = contract
+    for file_path in sorted(provider_dir.glob("*.v*.json")):
+        try:
+            data = json.loads(file_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ContractLoadError(f"{file_path}: malformed JSON ({exc})") from exc
+        contract = _contract_from_data(file_path, data)
+        if contract.endpoint in contracts:
+            other = contracts[contract.endpoint].file_path
+            raise ContractLoadError(
+                f"duplicate endpoint '{contract.endpoint}': {other} and {file_path} both declare it"
+            )
+        contracts[contract.endpoint] = contract
     return contracts
+
+
+def load_contracts(root: Path | str | None = None) -> dict[str, Contract]:
+    """The FMP contracts (the original provider); see ``load_provider_contracts``."""
+    return load_provider_contracts(root, "fmp")
 
 
 def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[str]:
@@ -230,6 +286,9 @@ def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[st
                     "(fixtures must record the canonical stable shape)"
                 )
 
+    if _CREDENTIAL_RE.search(json.dumps(contract.fixture)):
+        errors.append(f"{label}: fixture carries credential-like text (Bearer/authorization/key)")
+
     row_validation = validate_rows(contract, contract.fixture)
     if not row_validation.ok:
         codes = ", ".join(a.code for a in row_validation.fatal_anomalies)
@@ -242,6 +301,27 @@ def validate_contract_file(contract: Contract, skills_index_ids: Any) -> list[st
             errors.append(f"{label}: known_gaps entry must carry an integer 'issue': {gap!r}")
 
     return errors
+
+
+def _check_path(row: dict, path: str, spec: dict, anomalies: list[Anomaly]) -> None:
+    values = _resolve(row, path)
+    if values is None:
+        found = Anomaly(f"missing_required_field:{path}", FATAL)
+        if found not in anomalies:
+            anomalies.append(found)
+        return
+    for value in values:
+        if value is None:
+            if not spec.get("nullable", False):
+                found = Anomaly(f"null_required_field:{path}", FATAL)
+                if found not in anomalies:
+                    anomalies.append(found)
+            continue
+        got = _type_name(value)
+        if got not in spec.get("types", []):
+            found = Anomaly(f"wrong_type:{path}:{got}", FATAL)
+            if found not in anomalies:
+                anomalies.append(found)
 
 
 def validate_rows(contract: Contract, rows: Any) -> RowValidation:
@@ -259,6 +339,9 @@ def validate_rows(contract: Contract, rows: Any) -> RowValidation:
         if not isinstance(spec.get("reject_all_null", False), bool):
             anomalies.append(Anomaly(f"invalid_contract_rule:{field_name}:reject_all_null", FATAL))
     min_rows = int((contract.non_empty or {}).get("min_rows", 0) or 0)
+    if contract.response_shape == "object":
+        if isinstance(rows, dict):
+            rows = [rows] if rows else None
 
     if rows is None or (isinstance(rows, list) and len(rows) == 0):
         if min_rows >= 1:
@@ -290,6 +373,9 @@ def validate_rows(contract: Contract, rows: Any) -> RowValidation:
             continue
 
         for field_name, spec in contract.required_fields.items():
+            if "." in field_name or "[]" in field_name:
+                _check_path(row, field_name, spec, anomalies)
+                continue
             if field_name not in row:
                 legacy_candidates = legacy_for_canonical.get(field_name, [])
                 found_legacy = next((lk for lk in legacy_candidates if lk in row), None)

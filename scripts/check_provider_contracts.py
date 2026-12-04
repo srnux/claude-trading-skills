@@ -53,6 +53,8 @@ from scripts.provider_contracts import (  # noqa: E402
     Contract,
     ContractLoadError,
     load_contracts,
+    load_provider_contracts,
+    provider_names,
     redact_url,
     validate_contract_file,
     validate_rows,
@@ -72,9 +74,22 @@ def _load_skill_ids(root: Path) -> list[str]:
     return [s["id"] for s in data.get("skills", []) if isinstance(s, dict) and "id" in s]
 
 
+def _load_every_provider() -> dict[str, Contract]:
+    """FMP contracts (via ``load_contracts``) plus every other provider's, keyed by endpoint."""
+    contracts = load_contracts(_REPO_ROOT)
+    for provider in provider_names(_REPO_ROOT):
+        if provider == "fmp":
+            continue
+        for endpoint, contract in load_provider_contracts(_REPO_ROOT, provider).items():
+            contracts[endpoint if endpoint not in contracts else f"{provider}/{endpoint}"] = (
+                contract
+            )
+    return contracts
+
+
 def cmd_check(args: argparse.Namespace) -> int:
     try:
-        contracts = load_contracts(_REPO_ROOT)
+        contracts = _load_every_provider()
     except ContractLoadError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
@@ -126,12 +141,50 @@ def _build_requests_fetch(api_key: str) -> FetchFn:
     return fetch
 
 
-def run_canary(contracts: dict[str, Contract], fetch: FetchFn) -> dict[str, Any]:
+def _build_tauric_fetch(api_key: str):
+    """Return ``fetch(path, query, method, body) -> (status, json)`` for the Tauric API.
+
+    The key goes only in the ``Authorization: Bearer`` header; errors are redacted.
+    """
+    import requests
+
+    def fetch(path: str, query: dict, method: str = "GET", body: Any = None) -> tuple[int, Any]:
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "User-Agent": "claude-trading-skills",
+            "Accept": "application/json",
+        }
+        try:
+            response = requests.request(
+                method,
+                f"https://api.tauric.ai{path}",
+                params=dict(query) or None,
+                json=body,
+                headers=headers,
+                timeout=30,
+            )
+        except requests.exceptions.RequestException as exc:
+            return (-1, {"error": redact_url(str(exc)).replace(api_key, "REDACTED")})
+        try:
+            payload = response.json()
+        except ValueError:
+            payload = None
+        return (response.status_code, payload)
+
+    return fetch
+
+
+def run_canary(contracts: dict[str, Contract], fetch: Any) -> dict[str, Any]:
     """Run one probe per contract via the injectable ``fetch`` and score anomalies."""
     results: dict[str, Any] = {}
     for name in sorted(contracts):
         contract = contracts[name]
-        status, data = fetch(contract.endpoint_path, dict(contract.query))
+        if contract.method == "GET":
+            status, data = fetch(contract.endpoint_path, dict(contract.query))
+        else:
+            status, data = fetch(
+                contract.endpoint_path, dict(contract.query), contract.method, contract.body
+            )
         row_validation = validate_rows(contract, data)
         if data is None:
             rows = 0
@@ -152,19 +205,31 @@ def run_canary(contracts: dict[str, Contract], fetch: FetchFn) -> dict[str, Any]
     return results
 
 
-def _default_report_path() -> Path:
-    return _REPO_ROOT / "reports" / f"fmp_canary_{date.today().isoformat()}.json"
+PROVIDERS = {
+    "fmp": {"label": "FMP", "key_env": "FMP_API_KEY"},
+    "tauric": {"label": "Tauric", "key_env": "TAURIC_API_KEY"},
+}
+
+
+def _default_report_path(provider: str = "fmp") -> Path:
+    return _REPO_ROOT / "reports" / f"{provider}_canary_{date.today().isoformat()}.json"
 
 
 def cmd_canary(args: argparse.Namespace) -> int:
+    provider = getattr(args, "provider", "fmp") or "fmp"
     try:
-        contracts = load_contracts(_REPO_ROOT)
+        contracts = (
+            load_contracts(_REPO_ROOT)
+            if provider == "fmp"
+            else load_provider_contracts(_REPO_ROOT, provider)
+        )
     except ContractLoadError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     if not contracts:
         print(
-            "ERROR: no provider contracts found under config/provider-contracts/", file=sys.stderr
+            f"ERROR: no {provider} provider contracts found under config/provider-contracts/",
+            file=sys.stderr,
         )
         return 1
 
@@ -180,23 +245,25 @@ def cmd_canary(args: argparse.Namespace) -> int:
         )
         return 1
 
-    api_key = os.environ.get("FMP_API_KEY", "")
+    key_env = PROVIDERS[provider]["key_env"]
+    api_key = os.environ.get(key_env, "")
     if not api_key:
-        print("ERROR: FMP_API_KEY environment variable is not set", file=sys.stderr)
+        print(f"ERROR: {key_env} environment variable is not set", file=sys.stderr)
         return 1
 
-    fetch = _build_requests_fetch(api_key)
+    fetch = _build_tauric_fetch(api_key) if provider == "tauric" else _build_requests_fetch(api_key)
     results = run_canary(contracts, fetch)
     all_ok = all(entry["ok"] for entry in results.values())
 
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "provider": provider,
         "budget": {"max": max_calls, "used": len(results)},
         "ok": all_ok,
         "contracts": results,
     }
 
-    report_path = Path(args.report) if args.report else _default_report_path()
+    report_path = Path(args.report) if args.report else _default_report_path(provider)
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Wrote canary report to {redact_url(str(report_path))}")
@@ -215,8 +282,6 @@ def cmd_canary(args: argparse.Namespace) -> int:
 # --- summarize ------------------------------------------------------------
 
 _ANNOTATION_CAP = 10  # GitHub shows at most 10 annotations per type per step
-_ERROR_TITLE = "FMP contract anomaly"
-_WARNING_TITLE = "FMP contract deprecation"
 _NO_REPORT_TITLE = "FMP canary report missing"
 _NO_REPORT_MESSAGE = (
     "No canary report was produced; the canary step did not complete. See the job log."
@@ -263,6 +328,13 @@ def _contract_entries(report: dict[str, Any]) -> list[tuple[str, dict[str, Any]]
     return [(str(n), e) for n, e in sorted(contracts.items()) if isinstance(e, dict)]
 
 
+def _label(report: dict[str, Any] | None) -> str:
+    provider = report.get("provider") if isinstance(report, dict) else None
+    return (
+        PROVIDERS.get(provider, PROVIDERS["fmp"])["label"] if isinstance(provider, str) else "FMP"
+    )
+
+
 def render_summary(report: dict[str, Any] | None) -> str:
     """Render a canary report as markdown for ``$GITHUB_STEP_SUMMARY``."""
     if report is None:
@@ -272,7 +344,7 @@ def render_summary(report: dict[str, Any] | None) -> str:
     all_ok = bool(report.get("ok")) and all(e.get("ok") for _, e in entries)
     budget = report.get("budget") if isinstance(report.get("budget"), dict) else {}
     lines = [
-        f"## FMP contract canary: {'OK' if all_ok else 'ANOMALIES'}",
+        f"## {_label(report)} contract canary: {'OK' if all_ok else 'ANOMALIES'}",
         "",
         f"Generated at {_cell(report.get('generated_at', 'unknown'))}. "
         f"Budget used {_cell(budget.get('used', '?'))}/{_cell(budget.get('max', '?'))}.",
@@ -323,7 +395,10 @@ def annotations(report: dict[str, Any] | None) -> list[str]:
             warnings.append(f"{_clean(name)}: {', '.join(deprecated)}")
     if report.get("ok") is False and not errors:
         errors.append("report-level ok is false but no contract entry is flagged")
-    return _capped("error", _ERROR_TITLE, errors) + _capped("warning", _WARNING_TITLE, warnings)
+    label = _label(report)
+    return _capped("error", f"{label} contract anomaly", errors) + _capped(
+        "warning", f"{label} contract deprecation", warnings
+    )
 
 
 def cmd_summarize(args: argparse.Namespace) -> int:
@@ -349,6 +424,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     canary_parser = sub.add_parser("canary", help="live: probe FMP and score anomalies")
     canary_parser.add_argument(
+        "--provider",
+        choices=sorted(PROVIDERS),
+        default="fmp",
+        help="which provider's contracts to probe (default fmp; tauric needs TAURIC_API_KEY)",
+    )
+    canary_parser.add_argument(
         "--max-calls",
         type=int,
         default=None,
@@ -361,7 +442,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--report",
         type=str,
         default=None,
-        help="report output path (default reports/fmp_canary_<YYYY-MM-DD>.json)",
+        help="report output path (default reports/<provider>_canary_<YYYY-MM-DD>.json)",
     )
     canary_parser.set_defaults(func=cmd_canary)
 

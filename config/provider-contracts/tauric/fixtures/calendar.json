@@ -1,0 +1,37 @@
+{
+  "instrument": {
+    "key": "security:LH",
+    "name": "LABCORP HOLDINGS INC.",
+    "currency": "USD",
+    "venue": "XNYS"
+  },
+  "earnings": {
+    "field_states": {},
+    "earnings_date": "2027-02-23",
+    "currency": "USD",
+    "eps_estimate": 4.5104,
+    "revenue_estimate": 3757988650
+  },
+  "earnings_status": {
+    "dataset": "earnings",
+    "complete": true,
+    "complete_reason": null,
+    "refreshed_at": "2026-12-04T02:57:15.076570Z",
+    "field_states": {}
+  },
+  "dividends": [
+    {
+      "field_states": {},
+      "ex_date": "2026-11-24",
+      "amount": 0.72,
+      "cash_basis": "split_adjusted"
+    }
+  ],
+  "dividends_status": {
+    "dataset": "dividends",
+    "complete": true,
+    "complete_reason": null,
+    "refreshed_at": "2026-12-04T02:57:15.076570Z",
+    "field_states": {}
+  }
+}

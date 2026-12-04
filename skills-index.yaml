@@ -131,6 +131,10 @@ skills:
     type: market_data
     requirement: required
     note: US stock fundamentals via FMP
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - screener_universe
   - fundamentals_data
@@ -196,6 +200,10 @@ skills:
     type: market_data
     requirement: required
     note: CFTC COT data via FMP; requires Premium+ plan
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - cot_report_data
   outputs:
@@ -292,6 +300,10 @@ skills:
     type: screener
     requirement: recommended
     note: FINVIZ Elite API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - dividend_universe
   - rsi_thresholds
@@ -422,6 +434,10 @@ skills:
     type: market_data
     requirement: optional
     note: Keyless EU/UK earnings dates (region eu); declared optional in the skill-local requirements file
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - date_range
   - market_cap_filter
@@ -452,6 +468,10 @@ skills:
     type: market_data
     requirement: required
     note: Financial Modeling Prep API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - recent_earnings_universe
   outputs:
@@ -483,6 +503,10 @@ skills:
     type: market_data
     requirement: required
     note: Financial Modeling Prep API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - date_range
   outputs:
@@ -817,6 +841,10 @@ skills:
     type: market_data
     requirement: required
     note: Daily QQQ/SPY OHLCV via FMP
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - sp500_ohlcv
   - nasdaq_ohlcv
@@ -885,6 +913,10 @@ skills:
     type: market_data
     requirement: required
     note: Financial Modeling Prep API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - qqq_ohlcv
   - spy_ohlcv
@@ -916,6 +948,10 @@ skills:
     type: market_data
     requirement: required
     note: Financial Modeling Prep API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - 13f_filings
   - fund_universe
@@ -1107,6 +1143,10 @@ skills:
     type: market_data
     requirement: recommended
     note: US dividend stock data via FMP
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - screener_universe
   - sector_filter
@@ -1174,6 +1214,10 @@ skills:
     type: market_data
     requirement: optional
     note: Optional FMP market and Treasury data; unavailable ETF history falls back to yfinance
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - cross_asset_ratios
   - yield_curve_data
@@ -1327,6 +1371,10 @@ skills:
     type: web
     requirement: required
     note: Public market data CSVs; no API key required
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - public_market_data_csv
   outputs:
@@ -1491,6 +1539,10 @@ skills:
     type: broker
     requirement: optional
     note: Alpaca brokerage MCP/API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - screener_universe
   - alpaca_inventory
@@ -1521,6 +1573,10 @@ skills:
     type: market_data
     requirement: required
     note: Financial Modeling Prep API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - earnings_candidates
   - weekly_ohlcv
@@ -2420,6 +2476,10 @@ skills:
     type: screener
     requirement: recommended
     note: FINVIZ Elite API
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - dividend_universe
   - value_filters
@@ -2451,6 +2511,10 @@ skills:
     type: market_data
     requirement: required
     note: S&P 500 OHLCV via FMP
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - sp500_ohlcv
   outputs:
@@ -2549,6 +2613,10 @@ skills:
       Python scripts collect and cache FMP data, normalize discovery inputs,
       build audits, validate schema-3/contract-3.5 evidence, calculate scenarios,
       checkpoint runs, render reports, and create the audit bundle.
+  - id: tauric
+    type: market_data
+    requirement: optional
+    note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
   inputs:
   - minimal_screening_request
   - fmp_api_key_or_equivalent_market_data

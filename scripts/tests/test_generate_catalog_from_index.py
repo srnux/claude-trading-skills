@@ -248,10 +248,10 @@ def test_render_is_deterministic_when_skill_order_varies() -> None:
 
 
 def test_render_api_matrix_includes_header_columns() -> None:
-    """API matrix must preserve the 3-column FMP/FINVIZ/Alpaca + Notes shape."""
+    """API matrix keeps FMP/FINVIZ/Alpaca, then Tauric, then Notes."""
     skills = [make_skill("a-skill")]
     out = render_api_matrix(skills)
-    assert "| Skill | FMP API | FINVIZ Elite | Alpaca | Notes |" in out
+    assert "| Skill | FMP API | FINVIZ Elite | Alpaca | Tauric | Notes |" in out
 
 
 def test_render_api_matrix_required_recommended_optional() -> None:
@@ -299,8 +299,8 @@ def test_render_api_matrix_absent_integration_renders_not_used() -> None:
     ]
     out = render_api_matrix(skills)
     row = [line for line in out.splitlines() if "No Paid" in line][0]
-    # All three paid columns should be ❌ Not used
-    assert row.count("❌ Not used") == 3
+    # All four paid columns (FMP, FINVIZ, Alpaca, Tauric) should be ❌ Not used
+    assert row.count("❌ Not used") == 4
 
 
 def test_render_api_matrix_excludes_deprecated_skills() -> None:
@@ -524,6 +524,22 @@ def test_main_fails_on_missing_index(tmp_path: Path) -> None:
 
     with pytest.raises(FileNotFoundError):
         main(["--project-root", str(tmp_path)])
+
+
+def test_api_matrix_has_tauric_column() -> None:
+    skills = [
+        make_skill(
+            "tauric-opt",
+            integrations=[{"id": "tauric", "type": "market_data", "requirement": "optional"}],
+        ),
+        make_skill("plain"),
+    ]
+    out = render_api_matrix(skills)
+    assert "| Skill | FMP API | FINVIZ Elite | Alpaca | Tauric | Notes |" in out
+    row = [line for line in out.splitlines() if "Tauric Opt" in line][0]
+    assert row.split("|")[5].strip() == "🟡 Optional"
+    plain = [line for line in out.splitlines() if "**Plain**" in line][0]
+    assert plain.split("|")[5].strip() == "❌ Not used"
 
 
 if __name__ == "__main__":

@@ -185,23 +185,29 @@ def parse_api_requirements(claude_md: Path) -> dict[str, dict]:
         return {}
 
     result: dict[str, dict] = {}
+    # Column positions come from the header row, so extra provider columns (Tauric)
+    # never shift Notes: ['', 'Skill', 'FMP API', 'FINVIZ Elite', 'Alpaca', ('Tauric',) 'Notes', '']
+    header = [c.strip().lower() for c in table_match.group(1).strip().splitlines()[0].split("|")]
+    positions = {"fmp": 2, "finviz": 3, "alpaca": 4, "notes": 5}
+    if "tauric" in header:
+        positions = {
+            "fmp": header.index("fmp api") if "fmp api" in header else 2,
+            "finviz": header.index("finviz elite") if "finviz elite" in header else 3,
+            "alpaca": header.index("alpaca") if "alpaca" in header else 4,
+            "tauric": header.index("tauric"),
+            "notes": header.index("notes") if "notes" in header else len(header) - 2,
+        }
     for line in table_match.group(1).strip().splitlines():
         cols = [c.strip() for c in line.split("|")]
         if len(cols) < 6:
             continue
-        # cols: ['', 'Skill', 'FMP API', 'FINVIZ Elite', 'Alpaca', 'Notes', '']
         raw_name = cols[1]
         # Extract name: strip ** bold markers and lowercase / slugify
         name = re.sub(r"\*\*", "", raw_name).strip()
         if name in ("Skill", "-------", ""):
             continue
         slug = _slugify(name)
-        api_info = {
-            "fmp": cols[2],
-            "finviz": cols[3],
-            "alpaca": cols[4],
-            "notes": cols[5] if len(cols) > 5 else "",
-        }
+        api_info = {key: (cols[pos] if pos < len(cols) else "") for key, pos in positions.items()}
         result[slug] = api_info
         if "%" in name:
             result[_slugify(name.replace("%", "pct"))] = api_info
@@ -1167,6 +1173,10 @@ def update_catalog_api_matrix(
                     aggregate_idx = i
                     break
 
+        # A Tauric column (5 headings) gets a trailing "not used" cell for new rows.
+        header_line = lines[sep_idx - 1] if sep_idx > 0 else ""
+        tauric_col = "Tauric" in header_line
+
         # Collect new rows
         new_rows: list[str] = []
         for skill_name, skill_data, api_info in all_skills:
@@ -1178,13 +1188,15 @@ def update_catalog_api_matrix(
 
             if lang == "en":
                 fmp, finviz, alpaca = _api_status_en(api_info)
-                new_rows.append(f"| {title} | {fmp} | {finviz} | {alpaca} |")
+                extra = " -- |" if tauric_col else ""
+                new_rows.append(f"| {title} | {fmp} | {finviz} | {alpaca} |{extra}")
             else:
                 fmp, finviz, alpaca = _api_status_ja(api_info)
                 # Skip skills where all values are "-" for JA
                 if fmp == "-" and finviz == "-" and alpaca == "-":
                     continue
-                new_rows.append(f"| {title} | {fmp} | {finviz} | {alpaca} |")
+                extra = " - |" if tauric_col else ""
+                new_rows.append(f"| {title} | {fmp} | {finviz} | {alpaca} |{extra}")
 
         if not new_rows:
             continue

@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "provider": "tauric",
+  "endpoint": "analyst",
+  "path": "/v1/securities/LH/analyst",
+  "query": {},
+  "method": "GET",
+  "response_shape": "object",
+  "contract_version": 1,
+  "recorded_on": "2026-12-04",
+  "recording": "live /v1/securities/LH/analyst answer recorded 2026-12-04; instrument trimmed",
+  "owners": [
+    "pead-screener",
+    "earnings-trade-analyzer",
+    "ibd-distribution-day-monitor",
+    "vcp-screener",
+    "parabolic-short-trade-planner",
+    "ftd-detector",
+    "canslim-screener",
+    "macro-regime-detector",
+    "market-top-detector",
+    "us-undervalued-growth-screener",
+    "earnings-calendar",
+    "economic-calendar-fetcher",
+    "institutional-flow-tracker",
+    "cot-contrarian-detector",
+    "value-dividend-screener",
+    "dividend-growth-pullback-screener",
+    "kanchi-dividend-sop"
+  ],
+  "tier_notes": "Current analyst answer recorded 2026-12-04; only shapes are compared. Targets and counts can be null for thinly covered names.",
+  "required_fields": {
+    "recommendation": {
+      "types": [
+        "str"
+      ],
+      "nullable": true
+    },
+    "target_mean_price": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "target_high_price": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "target_low_price": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    },
+    "number_of_analysts": {
+      "types": [
+        "int"
+      ],
+      "nullable": true
+    },
+    "forward_eps": {
+      "types": [
+        "int",
+        "float"
+      ],
+      "nullable": true
+    }
+  },
+  "optional_fields": [
+    "instrument",
+    "dataset_status",
+    "price_basis",
+    "target_median_price",
+    "ratings_total",
+    "strong_buy",
+    "buy",
+    "hold",
+    "sell",
+    "strong_sell",
+    "trailing_eps"
+  ],
+  "legacy_aliases": {},
+  "known_gaps": [],
+  "non_empty": {
+    "min_rows": 1,
+    "reason": "LH analyst answer must never be empty"
+  },
+  "fixture_file": "fixtures/analyst.json"
+}

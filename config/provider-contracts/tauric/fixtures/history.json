@@ -1,0 +1,66 @@
+{
+  "instrument": {
+    "key": "security:LH",
+    "name": "LABCORP HOLDINGS INC.",
+    "currency": "USD",
+    "venue": "XNYS"
+  },
+  "interval": "1d",
+  "price_basis": "split_dividend_adjusted",
+  "coverage": {
+    "from": "2026-11-02",
+    "through": "2026-12-02",
+    "complete": true,
+    "complete_reason": null,
+    "missing": [],
+    "requested": {
+      "start": "2026-11-02",
+      "end": "2026-12-02",
+      "limit": null
+    },
+    "window_bound": null,
+    "history_from": "2010-01-04",
+    "continue_end": null,
+    "revision_window": null
+  },
+  "freshness": {
+    "through": "2026-12-03",
+    "stale": false,
+    "settled_through": "2026-11-27"
+  },
+  "data": [
+    {
+      "date": "2026-11-02",
+      "open": 360.8413,
+      "high": 362.2087,
+      "low": 352.9765,
+      "close": 354.9028,
+      "volume": 1090000,
+      "status": "settled",
+      "session_complete": true,
+      "field_states": {}
+    },
+    {
+      "date": "2026-11-03",
+      "open": 353.0165,
+      "high": 357.8371,
+      "low": 349.9823,
+      "close": 353.236,
+      "volume": 717200,
+      "status": "settled",
+      "session_complete": true,
+      "field_states": {}
+    },
+    {
+      "date": "2026-11-04",
+      "open": 360.462,
+      "high": 368.2869,
+      "low": 355.7512,
+      "close": 367.0792,
+      "volume": 809600,
+      "status": "settled",
+      "session_complete": true,
+      "field_states": {}
+    }
+  ]
+}
