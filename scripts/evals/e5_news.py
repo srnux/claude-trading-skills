@@ -9,7 +9,7 @@ from __future__ import annotations
 import random
 import re
 import sys
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from scripts.evals._sources import VENDOR_DIR, BudgetExhausted, CallBudget, Sources
 
@@ -49,8 +49,8 @@ EXPLANATIONS = {
 
 def _text(article: dict) -> str:
     inner = (article or {}).get("article") or {}
-    path = urlparse(str(inner.get("url") or "")).path
-    return f"{inner.get('title') or ''} {re.sub(r'[-/_]', ' ', path)}"
+    path = re.sub(r"[-/_.]", " ", unquote(urlparse(str(inner.get("url") or "")).path))
+    return f"{inner.get('title') or ''} {path}".replace("\u2019", "'")
 
 
 def is_relevant(article: dict, names: list[str]) -> bool:
@@ -59,7 +59,8 @@ def is_relevant(article: dict, names: list[str]) -> bool:
     for name in names:
         if not name or not name.strip():
             continue
-        if re.search(rf"(?<!\w){re.escape(name.strip())}(?!\w)", text, re.IGNORECASE):
+        wanted = name.strip().replace("\u2019", "'")
+        if re.search(rf"(?<!\w){re.escape(wanted)}(?!\w)", text, re.IGNORECASE):
             return True
     return False
 
@@ -97,7 +98,7 @@ def judge_sheet(results: dict, share: float, seed: int) -> str:
     for i in picked:
         ticker, arm, art = rows[i]
         auto = "relevant" if art.get("relevant") else "not relevant"
-        title = str(art.get("title") or "").replace("|", "/")
+        title = " ".join(str(art.get("title") or "").replace("|", "/").split())
         lines.append(f"| {ticker} | {arm} | {title} | {art.get('url') or ''} | {auto} | |")
     return "\n".join(lines) + "\n"
 
