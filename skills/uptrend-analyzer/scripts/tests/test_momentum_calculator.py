@@ -165,3 +165,33 @@ class TestFullMomentum:
         assert result["score"] == 50
         assert result["data_available"] is False
         assert result["slope"] is None
+
+
+# ── fallback when sector_summary.csv is unavailable ─────────────────
+
+
+class TestMomentumSectorFallback:
+    def test_slope_breadth_uses_timeseries_when_summary_missing(self):
+        """Without sector_summary.csv the slope breadth was a neutral 50 (0 sectors)."""
+        from helpers import make_all_timeseries
+
+        sector_ts = {
+            f"sec_{i}": {"ratio": 0.2, "ma_10": 0.2, "slope": 0.01, "trend": "up"}
+            for i in range(10)
+        }
+        sector_ts["sec_down"] = {"ratio": 0.2, "ma_10": 0.2, "slope": -0.01, "trend": "down"}
+        ts = make_all_timeseries()
+        with_fallback = calculate_momentum(ts, [], sector_ts)
+        assert with_fallback["sector_total"] == 11
+        assert with_fallback["sector_positive_slope_count"] == 10
+        summary = [
+            make_sector_summary_row(sector=k, slope=v["slope"]) for k, v in sector_ts.items()
+        ]
+        assert with_fallback["score"] == calculate_momentum(ts, summary)["score"]
+
+    def test_no_summary_and_no_timeseries_stays_neutral(self):
+        from helpers import make_all_timeseries
+
+        out = calculate_momentum(make_all_timeseries(), [], None)
+        assert out["sector_total"] == 0
+        assert out["sector_slope_breadth_score"] == 50

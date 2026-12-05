@@ -40,6 +40,9 @@ WORKSHEET_TO_DISPLAY = {
     "sec_utilities": "Utilities",
 }
 
+# Sector worksheets in the timeseries; "all" and the industry worksheets (ind_*) are not.
+SECTOR_WORKSHEET_PREFIX = "sec_"
+
 # Monty's official dashboard thresholds (same as in sector_participation_calculator)
 OVERBOUGHT_THRESHOLD = 0.37
 OVERSOLD_THRESHOLD = 0.097
@@ -166,7 +169,10 @@ class UptrendDataFetcher:
         return ts[-1] if ts else None
 
     def get_all_sector_latest(self) -> dict[str, dict]:
-        """Get latest row for each sector (excluding 'all').
+        """Get latest row for each sector worksheet (``sec_*``).
+
+        The timeseries also holds ``all`` and about 147 industry worksheets (``ind_*``);
+        neither is a sector, so both are left out.
 
         Returns:
             Dict mapping sector name -> latest timeseries row
@@ -175,7 +181,7 @@ class UptrendDataFetcher:
         sectors: dict[str, dict] = {}
         for row in data:
             ws = row["worksheet"]
-            if ws == "all":
+            if not ws.startswith(SECTOR_WORKSHEET_PREFIX):
                 continue
             if ws not in sectors or row["date"] > sectors[ws]["date"]:
                 sectors[ws] = row

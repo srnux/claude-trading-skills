@@ -13,20 +13,32 @@ Sub-scores:
   - Sector Slope Breadth (20%): Count of sectors with positive slope
 """
 
+import sys
 from typing import Optional
 
+from data_fetcher import build_summary_from_timeseries
 
-def calculate_momentum(all_timeseries: list[dict], sector_summary: list[dict]) -> dict:
+
+def calculate_momentum(
+    all_timeseries: list[dict],
+    sector_summary: list[dict],
+    sector_timeseries: Optional[dict[str, dict]] = None,
+) -> dict:
     """
     Calculate momentum score from slope, acceleration, and sector breadth.
 
     Args:
         all_timeseries: Full "all" timeseries sorted by date ascending
         sector_summary: Latest sector summary rows
+        sector_timeseries: Dict mapping sector -> latest timeseries row; used as
+                          fallback if sector_summary is unavailable
 
     Returns:
         Dict with score (0-100), signal, and detail fields
     """
+    if not sector_summary and sector_timeseries:
+        sector_summary = build_summary_from_timeseries(sector_timeseries)
+        print("  (fallback: built sector summary from timeseries data)", file=sys.stderr)
     if not all_timeseries:
         return {
             "score": 50,

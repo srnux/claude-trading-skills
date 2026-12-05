@@ -151,7 +151,7 @@ def main():
 
     # Component 4: Momentum (20%)
     print("  [4/5] Momentum...", end=" ", flush=True)
-    comp4 = calculate_momentum(all_timeseries, sector_summary)
+    comp4 = calculate_momentum(all_timeseries, sector_summary, sector_latest)
     print(f"Score: {comp4['score']} ({comp4['signal']})")
 
     # Component 5: Historical Context (10%)

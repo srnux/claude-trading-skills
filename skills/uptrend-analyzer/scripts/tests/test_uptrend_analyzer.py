@@ -64,7 +64,7 @@ def _derive_all_sector_latest(full_ts):
     sectors = {}
     for row in full_ts:
         ws = row["worksheet"]
-        if ws == "all":
+        if not ws.startswith("sec_"):
             continue
         if ws not in sectors or row["date"] > sectors[ws]["date"]:
             sectors[ws] = row
