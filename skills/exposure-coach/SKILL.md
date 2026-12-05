@@ -148,6 +148,7 @@ New positions allowed within the 70% ceiling.
 ```
 
 Reports are saved to `reports/` with filenames `exposure_posture_YYYY-MM-DD_HHMMSS.{json,md}`.
+The file-name time is local time, like the other `/regime` reports; times inside the JSON are UTC.
 
 ## Optional: Event odds (context only)
 

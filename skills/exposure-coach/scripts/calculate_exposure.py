@@ -602,6 +602,12 @@ def generate_markdown_report(result: dict) -> str:
     return "\n".join(lines)
 
 
+def report_timestamp(now: datetime, tz=None) -> str:
+    """File-name stamp in local time (``tz`` for tests), like the other /regime skills; the
+    JSON timestamps stay UTC. UTC names put one run's files an hour or more apart."""
+    return now.astimezone(tz).strftime("%Y-%m-%d_%H%M%S")
+
+
 EVENT_ODDS_LABEL = "not an input to the exposure decision"
 NL = "\n"
 
@@ -799,7 +805,7 @@ def main():
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     # Generate timestamp for filenames
-    timestamp = now.strftime("%Y-%m-%d_%H%M%S")
+    timestamp = report_timestamp(now)
 
     # Write JSON
     json_path = args.output_dir / f"exposure_posture_{timestamp}.json"
