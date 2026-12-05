@@ -39,6 +39,7 @@ it as a safety stop, not as an exact bill.
   HTTP 402 for most symbols). Tauric is compared with the reference's dividend-adjusted close,
   Alpaca with its split-adjusted close.
 - Command: `uv run python scripts/evals/data_source_eval.py e1` (`--symbols A,B` to override).
+- `e1.exclude` drops symbols the reference has no history for (TECH: Yahoo serves 1 day).
 - Keys: Tauric; Alpaca is compared when configured; FMP only when it is the reference.
 - Calls: roughly a few per symbol, so a few hundred.
 - Decides: whether Tauric may be the first source for daily bars used for returns.

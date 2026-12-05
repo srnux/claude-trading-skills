@@ -42,7 +42,7 @@ def _run_e1(args: argparse.Namespace) -> int:
     symbols = (
         [s.strip().upper() for s in args.symbols.split(",") if s.strip()]
         if args.symbols
-        else e1_prices.universe_health_care()
+        else e1_prices.universe_health_care(exclude=cfg.get("exclude"))
     )
     budget = CallBudget(args.max_calls)
     result = e1_prices.run_e1(build_sources(budget), symbols, cfg, budget)

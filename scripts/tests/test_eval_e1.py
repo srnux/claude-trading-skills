@@ -467,3 +467,19 @@ def test_reference_with_too_few_days_is_not_checked_for_both():
     assert "A (yfinance: reference has only 1 of 20 days)" in res["not_checked"]
     assert res["per_symbol"]["A"] == {}
     assert [v["pass"] for v in res["verdicts"]] == [None, None]
+
+
+def test_health_care_universe_drops_excluded_symbols():
+    csv_text = (
+        "Symbol,Security,GICS Sector,GICS Sub-Industry\n"
+        "LH,Labcorp,Health Care,Health Care Services\n"
+        "TECH,Bio-Techne,Health Care,Life Sciences Tools\n"
+    )
+    out = e1_prices.universe_health_care(lambda *a: csv_text, exclude=["TECH"])
+    assert out == ["LH", "SPY"]
+
+
+def test_config_excludes_tech_from_e1():
+    from scripts.evals._sources import load_config
+
+    assert load_config()["e1"]["exclude"] == ["TECH"]
