@@ -1364,3 +1364,37 @@ class TestTauricColumn:
             if "New Skill" in line
         ][0]
         assert en_row == "| New Skill | Required | -- | -- | -- |"
+
+
+# --- "%" in a display name: "Stockbee 20% Study" is the stockbee-20pct-study row -------------
+
+
+def test_slugify_reads_percent_as_pct():
+    assert _slugify("Stockbee 20% Study") == "stockbee-20pct-study"
+
+
+def test_title_case_writes_pct_as_percent():
+    assert _title_case("stockbee-20pct-study") == "Stockbee 20% Study"
+
+
+def test_matrix_row_with_percent_is_not_added_again(tmp_path):
+    """The catalogs list 'Stockbee 20% Study'; the generator kept appending 'Stockbee 20pct
+    Study' because the two names gave different slugs."""
+    docs_dir = tmp_path / "docs"
+    (docs_dir / "en").mkdir(parents=True)
+    catalog = docs_dir / "en" / "skill-catalog.md"
+    catalog.write_text(
+        "# Skill Catalog\n\n## API Requirements Matrix\n\n"
+        "| Skill | FMP | FINVIZ Elite | Alpaca |\n|-------|-----|-------------|--------|\n"
+        '| Stockbee 20% Study | Required | -- | -- |\n\n"--" means not required.\n',
+        encoding="utf-8",
+    )
+    skill = (
+        "stockbee-20pct-study",
+        {"frontmatter": {"name": "stockbee-20pct-study", "description": "x"}},
+        {"fmp": "✅ Required", "finviz": "❌ Not used", "alpaca": "❌ Not used"},
+    )
+    update_catalog_api_matrix(docs_dir, [skill])
+    content = catalog.read_text(encoding="utf-8")
+    assert "20pct" not in content
+    assert content.count("Stockbee 20% Study") == 1
