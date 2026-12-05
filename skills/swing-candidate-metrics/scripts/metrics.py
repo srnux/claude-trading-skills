@@ -718,24 +718,29 @@ def _plain(value, fmt: str = "{:.2f}") -> str:
 
 
 def _events_table(events: list, rate) -> list:
+    """The most traded liquid markets per topic, then a line counting the rest (the JSON keeps
+    every market)."""
+    shown, hidden = _event_odds.shortlist(events)
     lines = [
-        "| Topic | Source | Question | Odds | Volume | Illiquid | Link |",
-        "|-------|--------|----------|------|--------|----------|------|",
+        "| Topic | Source | Question | Odds | Volume | Link |",
+        "|-------|--------|----------|------|--------|------|",
     ]
-    for item in events:
-        if item.get("illiquid"):
-            odds = "illiquid"
-        else:
-            odds = ", ".join(
-                f"{o.get('name')} {float(o.get('price') or 0) * 100:.1f}%"
-                for o in item.get("outcomes") or []
-            )
+    for item in shown:
+        odds = ", ".join(
+            f"{o.get('name')} {float(o.get('price') or 0) * 100:.1f}%"
+            for o in item.get("outcomes") or []
+        )
         volume = _money(item.get("volume_usd"), rate)
         question = str(item.get("question") or "").replace("|", "/")
         lines.append(
             f"| {item.get('topic')} | {item.get('source')} | {question} | {odds} | {volume} | "
-            f"{'yes' if item.get('illiquid') else 'no'} | {item.get('url') or ''} |"
+            f"{item.get('url') or ''} |"
         )
+    if not shown:
+        lines = []
+    note = _event_odds.hidden_note(hidden)
+    if note:
+        lines += ["", note] if lines else [note]
     return lines
 
 

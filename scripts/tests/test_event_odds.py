@@ -526,3 +526,60 @@ def test_sync_check_reports_a_stale_copy(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sync, "REPO_ROOT", tmp_path)
     assert sync.main(["--check"]) == 1
     assert "_event_odds.py" in capsys.readouterr().out
+
+
+# --- shortlist: keep the report readable -----------------------------------------------------
+
+
+def _mk(topic, question, volume, illiquid=False):
+    return {
+        "source": "kalshi",
+        "topic": topic,
+        "question": question,
+        "outcomes": [{"name": "Yes", "price": 0.5}],
+        "end_date": "2026-12-16T19:00:00Z",
+        "volume_usd": volume,
+        "illiquid": illiquid,
+        "url": None,
+    }
+
+
+def test_shortlist_drops_illiquid_and_keeps_the_most_traded_per_topic():
+    odds = [
+        _mk("fed", "f1", 10.0),
+        _mk("fed", "f2", 50.0),
+        _mk("fed", "f3", 30.0),
+        _mk("fed", "f4", 40.0),
+        _mk("fed", "thin", 1.0, illiquid=True),
+        _mk("cpi", "c1", 5.0),
+        _mk("cpi", "thin2", 1.0, illiquid=True),
+    ]
+    shown, hidden = eo.shortlist(odds, per_topic=3)
+    assert [o["question"] for o in shown] == ["f2", "f4", "f3", "c1"]
+    assert hidden == {"liquid": 1, "illiquid": 2}
+
+
+def test_shortlist_of_only_illiquid_markets_shows_nothing():
+    shown, hidden = eo.shortlist([_mk("cpi", "thin", 1.0, illiquid=True)])
+    assert shown == [] and hidden == {"liquid": 0, "illiquid": 1}
+
+
+def test_hidden_note_names_counts_and_points_to_the_json():
+    assert eo.hidden_note({"liquid": 0, "illiquid": 0}) is None
+    note = eo.hidden_note({"liquid": 2, "illiquid": 5})
+    assert "2 less traded" in note and "5 illiquid" in note and "JSON" in note
+    assert "1 illiquid market;" in eo.hidden_note({"liquid": 0, "illiquid": 1})
+
+
+def test_odds_summary_is_short_for_a_real_sized_answer():
+    """The 2026-12-02 replay listed 150 markets; the summary stays within a screen."""
+    odds = [
+        _mk(f"t{t}", f"q{t}-{i}", float(i), illiquid=i % 2 == 0)
+        for t in range(5)
+        for i in range(30)
+    ]
+    lines = eo.format_odds_summary(odds)
+    rows = [ln for ln in lines if ln.startswith("| t")]
+    assert len(rows) == 15
+    assert "q0-29" in "\n".join(lines)  # the most traded market of each topic stays
+    assert any("JSON" in ln for ln in lines)

@@ -51,7 +51,8 @@ left out the same way, with a route note, so a run during US hours measures the 
    Options: `--eurusd 1.08` pins the EUR rate, `--no-eur` shows USD only, `--no-events`
    skips the event odds.
 3. Read the Markdown report and present the three tables (price and momentum, risk,
-   earnings and targets), the correlation matrix and the "Market events in hold" table.
+   earnings and targets), the correlation matrix and the "Market events in hold" table
+   (the 3 most traded liquid markets per topic; the JSON's `market_events` keeps every market).
    Write every ticker as `TICKER (Company Name)` and every USD amount with its EUR value.
 4. Flag, citing the JSON field:
    - `earnings_in_hold: true` — the earnings report falls inside the hold.

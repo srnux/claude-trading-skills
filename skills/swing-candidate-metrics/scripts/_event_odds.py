@@ -564,3 +564,53 @@ def format_odds_table(odds, usd=None):
             f"{ends} | {item['url'] or ''} |"
         )
     return lines
+
+
+SHORTLIST_PER_TOPIC = 3
+
+
+def shortlist(odds, per_topic=SHORTLIST_PER_TOPIC):
+    """``(shown, hidden)`` for a readable report: illiquid markets are left out and each topic
+    keeps its ``per_topic`` most traded markets (by USD volume), topics in first-seen order.
+    ``hidden`` counts what was left out: ``{"liquid": n, "illiquid": m}``. Callers keep the
+    full list in their JSON; this only shortens the Markdown."""
+    hidden = {"liquid": 0, "illiquid": 0}
+    by_topic = {}
+    for item in odds:
+        if item.get("illiquid"):
+            hidden["illiquid"] += 1
+            continue
+        by_topic.setdefault(item.get("topic"), []).append(item)
+    shown = []
+    for items in by_topic.values():
+        items = sorted(items, key=lambda o: -(o.get("volume_usd") or 0))
+        shown.extend(items[:per_topic])
+        hidden["liquid"] += max(0, len(items) - per_topic)
+    return shown, hidden
+
+
+def _count(n, word):
+    return f"{n} {word} market{'' if n == 1 else 's'}"
+
+
+def hidden_note(hidden):
+    """One line saying what ``shortlist`` left out, or None when nothing was."""
+    parts = []
+    if hidden.get("liquid"):
+        parts.append(_count(hidden["liquid"], "less traded"))
+    if hidden.get("illiquid"):
+        parts.append(_count(hidden["illiquid"], "illiquid"))
+    if not parts:
+        return None
+    return f"Not shown: {' and '.join(parts)}; the JSON report lists every market."
+
+
+def format_odds_summary(odds, usd=None, per_topic=SHORTLIST_PER_TOPIC):
+    """``format_odds_table`` of the shortlist, followed by the hidden-markets line."""
+    shown, hidden = shortlist(odds, per_topic)
+    lines = format_odds_table(shown, usd=usd) if shown else []
+    note = hidden_note(hidden)
+    if note:
+        lines.append("")
+        lines.append(note)
+    return lines

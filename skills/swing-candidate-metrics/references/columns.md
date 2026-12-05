@@ -50,7 +50,8 @@ the script keeps FMP out of the bar and quote chains.
   `matrix` (Pearson correlation of daily returns on shared dates), `observations`, `from`,
   `to`, `basis`, `notes` (series left out and why).
 - `market_events`: `window` (today to the end of the hold), `events` (Polymarket and Kalshi
-  odds resolving inside it; each with `volume_usd` and `volume_usd_eur`, `illiquid`, `url`),
+  odds resolving inside it, every market; each with `volume_usd` and `volume_usd_eur`, `illiquid`,
+  `url`; the Markdown shows only the 3 most traded liquid markets per topic and counts the rest),
   `notes`, `context_only: true`. Never an input to a gate or a size.
 - `fx`: `{eurusd, as_of, source}` or null with `--no-eur`; resolved once per run.
 - `meta`: `generated_at`, `as_of`, `hold_days`, `hold_until`, `benchmark`, `tickers`,

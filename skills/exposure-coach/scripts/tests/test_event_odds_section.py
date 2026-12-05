@@ -155,3 +155,14 @@ def test_rate_is_resolved_once_and_json_and_markdown_share_it(monkeypatch, tmp_p
     assert "$21,190,287.38 (€19,263,897.62)" in md
     assert "Euro values use EUR/USD 1.1000" in md
     assert "1 € = $" not in md
+
+
+def test_markdown_section_hides_illiquid_markets_and_counts_them():
+    block = ce.collect_event_odds(NOW, RATE, fetch=fake_fetch)
+    md = "\n".join(ce.format_event_odds_section(block, RATE))
+    fed = md.split("### Fed Decision")[1].split("### ")[0]
+    assert "Will two people dissent?" not in fed  # 11k volume, under the 100k fed floor
+    assert "1 illiquid market" in fed
+    # the JSON keeps every market
+    questions = [o["question"] for o in block["topics"]["fed_decision"]["odds"]]
+    assert "Will two people dissent?" in questions
