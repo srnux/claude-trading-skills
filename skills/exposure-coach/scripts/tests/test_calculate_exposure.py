@@ -838,3 +838,18 @@ class TestIntegration:
         assert result["composite_score"] == 47.5
         assert result["exposure_ceiling_pct"] == 46
         assert result["bias"] == "NEUTRAL"
+
+
+# --- report file names use local time, like the other /regime skills ------------------------
+
+
+def test_report_timestamp_is_local_time_not_utc():
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    from calculate_exposure import report_timestamp
+
+    now = datetime(2026, 12, 4, 11, 37, 34, tzinfo=timezone.utc)
+    assert report_timestamp(now, ZoneInfo("Europe/Berlin")) == "2026-12-04_123734"
+    assert report_timestamp(now, ZoneInfo("America/New_York")) == "2026-12-04_063734"
+    assert report_timestamp(now) == now.astimezone().strftime("%Y-%m-%d_%H%M%S")
