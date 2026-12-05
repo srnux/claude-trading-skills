@@ -10,7 +10,9 @@ recall. Only when no name can be found is the ticker used, and every result is t
 The ``router`` is anything with ``fetch(capability, *args, **kw) -> RoutedResult`` that serves
 the ``news`` capability (``query, since=, until=, limit=``) and, when the name is unknown, the
 ``profile`` capability (``symbol`` -> company name). With no news source configured a move gets
-status ``none`` and a note that news was not searched; that is not "no catalyst".
+status ``none`` and a note that news was not searched; a source that failed or refused the
+request gets a note naming the failure instead. Neither is "no catalyst". Search windows are
+sent as ISO 8601 instants (``2026-11-04T00:00:00Z``); Tauric refuses a bare date.
 """
 
 from __future__ import annotations
@@ -118,6 +120,14 @@ def _stop_reason(notes):
     return None
 
 
+def _not_searched_note(notes) -> str:
+    """Why a move was not searched: no source at all, or a source that failed or refused."""
+    failures = [n for n in notes if not n.endswith(": not_configured")]
+    if failures:
+        return f"news search failed ({'; '.join(failures)}), so nothing can be said"
+    return _NOT_SEARCHED_NOTE
+
+
 def _day(value):
     try:
         return date.fromisoformat(str(value)[:10])
@@ -183,7 +193,8 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
         if session is None:
             continue
         end = _next_session(session)
-        since, until = day, end.isoformat()
+        # Tauric refuses a bare date: the window is whole UTC days as ISO instants.
+        since, until = f"{day}T00:00:00Z", f"{end.isoformat()}T23:59:59Z"
         skip = None
         if idx not in allowed:
             skip = f"not searched (cap of {MAX_SEARCHES} per ticker)"
@@ -235,7 +246,7 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
         elif skip:
             entry["note"] = skip
         elif not searched:
-            entry["note"] = _NOT_SEARCHED_NOTE
+            entry["note"] = _not_searched_note(notes)
         if one_word_note:
             entry["note"] = f"{entry['note']}; {one_word_note}" if entry["note"] else one_word_note
         if name_note:

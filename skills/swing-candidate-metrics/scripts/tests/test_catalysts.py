@@ -81,7 +81,19 @@ def test_search_window_is_session_and_next_trading_day():
     router = FakeRouter([_article("x", "2026-11-04T12:00:00Z")])
     catalysts.find_catalysts("LH", "Labcorp", BARS, router)
     kw = router.calls[0][2]
-    assert kw["since"] == "2026-11-04" and kw["until"] == "2026-11-05"
+    assert kw["since"] == "2026-11-04T00:00:00Z" and kw["until"] == "2026-11-05T23:59:59Z"
+
+
+def test_search_window_is_timezone_aware_instants():
+    """Tauric refuses a bare date: start/end must be ISO 8601 instants with an offset."""
+    from datetime import datetime
+
+    router = FakeRouter([_article("x", "2026-11-04T12:00:00Z")])
+    catalysts.find_catalysts("LH", "Labcorp", BARS, router)
+    for key in ("since", "until"):
+        value = router.calls[0][2][key]
+        assert "T" in value, value
+        assert datetime.fromisoformat(value.replace("Z", "+00:00")).tzinfo is not None
 
 
 def test_no_catalyst_lists_searches():
@@ -112,6 +124,28 @@ def test_news_not_configured_is_not_no_catalyst():
     assert out[0]["searches"][0]["searched"] is False
     assert "not searched" in out[0]["note"]
     assert "no catalyst" not in out[0]["note"].lower()
+
+
+def test_rejected_search_is_not_reported_as_missing_source():
+    """A source that refused the request was configured: say it failed, and why."""
+    router = FakeRouter(notes=["tauric: invalid"])
+    out = catalysts.find_catalysts("LH", "Labcorp", BARS, router)
+    note = out[0]["note"]
+    assert out[0]["status"] == "none"
+    assert out[0]["searches"][0]["searched"] is False
+    assert "no news source available" not in note
+    assert "tauric: invalid" in note
+    assert "failed" in note
+
+
+def test_search_exception_is_reported_as_failed():
+    class Boom:
+        def fetch(self, *a, **k):
+            raise RuntimeError("boom")
+
+    out = catalysts.find_catalysts("LH", "Labcorp", BARS, Boom())
+    assert "no news source available" not in out[0]["note"]
+    assert "search failed (RuntimeError)" in out[0]["note"]
 
 
 def test_company_name_from_profile_route():
@@ -186,7 +220,7 @@ def test_market_data_routes_news_and_profile():
     data = metrics.MarketData(FakeClient({}), tauric=tauric, fmp_enabled=False)
     out = catalysts.find_catalysts("LH", None, BARS, data)
     assert out[0]["status"] == "found"
-    assert ("news", "Labcorp", "2026-11-04", "2026-11-05") in tauric.calls
+    assert ("news", "Labcorp", "2026-11-04T00:00:00Z", "2026-11-05T23:59:59Z") in tauric.calls
     bare = metrics.MarketData(FakeClient({}), tauric=None, fmp_enabled=False)
     out = catalysts.find_catalysts("LH", "Labcorp", BARS, bare)
     assert out[0]["searches"][0]["searched"] is False
@@ -198,7 +232,7 @@ def test_friday_move_searches_through_monday():
     router = FakeRouter([_article("x", "2026-11-09T12:00:00Z")])
     out = catalysts.find_catalysts("LH", "Labcorp", bars, router)
     kw = router.calls[0][2]
-    assert kw["since"] == "2026-11-06" and kw["until"] == "2026-11-09"
+    assert kw["since"] == "2026-11-06T00:00:00Z" and kw["until"] == "2026-11-09T23:59:59Z"
     assert out[0]["after_move"] is False
     router = FakeRouter([_article("x", "2026-11-10T01:00:00Z")])
     assert catalysts.find_catalysts("LH", "Labcorp", bars, router)[0]["after_move"] is True
