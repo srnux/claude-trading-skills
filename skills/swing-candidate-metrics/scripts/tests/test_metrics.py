@@ -135,7 +135,10 @@ def test_eur_after_every_usd_in_md():
     for tail in amounts:
         assert tail.startswith(" (€"), md
     assert "Market events in hold" in md
-    assert "illiquid" in md
+    assert "Fed cut in December?" in md
+    assert "Two cuts by year end?" not in md  # illiquid: counted, not listed
+    assert "1 illiquid market" in md
+    assert len(report["market_events"]["events"]) == 2  # the JSON keeps every market
     assert report["market_events"]["events"][0]["volume_usd_eur"] == pytest.approx(
         round(1_250_000 / 1.08, 2)
     )

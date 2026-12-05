@@ -661,7 +661,7 @@ def format_event_odds_section(block: dict, rate) -> list:
         lines.append("")
         if topic["odds"]:
             usd = lambda v: _fx.usd_eur(v, rate)  # noqa: E731
-            lines.extend(_event_odds.format_odds_table(topic["odds"], usd=usd))
+            lines.extend(_event_odds.format_odds_summary(topic["odds"], usd=usd))
             lines.append("")
         for note in topic["notes"]:
             lines.append(f"- Note: {note}")
