@@ -128,6 +128,14 @@ def failure_kind(status: int, code: str | None = None, retry: str | None = None)
     return "unavailable"
 
 
+_SHARE_CLASS_RE = re.compile(r"^([A-Z]{1,5})-([A-Z])$")
+
+
+def tauric_symbol(symbol: str) -> str:
+    """Tauric's spelling of a US ticker: a share class is written with a dot (BRK-B -> BRK.B)."""
+    return _SHARE_CLASS_RE.sub(r"\1.\2", symbol)
+
+
 class TauricError(Exception):
     """A Tauric failure. ``kind`` says what to do next; the message never carries the key."""
 
@@ -303,7 +311,7 @@ class TauricData:
 
     @staticmethod
     def _sym(symbol: str) -> str:
-        return parse.quote(symbol, safe=":")
+        return parse.quote(tauric_symbol(symbol), safe=":")
 
     # -- daily bars ----------------------------------------------------------------------
 
@@ -435,12 +443,13 @@ class TauricData:
         out: dict[str, dict] = {}
         for i in range(0, len(wanted), _QUOTES_PER_POST):
             chunk = wanted[i : i + _QUOTES_PER_POST]
+            callers = {tauric_symbol(s): s for s in chunk}  # Tauric's spelling -> caller's
             answer = self._call(
-                "POST", "/v1/quotes", body={"instruments": [f"security:{s}" for s in chunk]}
+                "POST", "/v1/quotes", body={"instruments": [f"security:{s}" for s in callers]}
             )
             for item in answer.get("data") or []:
-                symbol = str(item.get("key") or "").split(":", 1)[-1]
-                if symbol in chunk:
+                symbol = callers.get(str(item.get("key") or "").split(":", 1)[-1])
+                if symbol:
                     quote = self._to_quote(symbol, item)
                     if quote:
                         out[symbol] = quote
