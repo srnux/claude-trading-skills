@@ -544,3 +544,86 @@ def test_check_rejects_preflight_in_other_workflow(project: Path):
     _compliant_tree(project)
     _write(project, ".github/workflows/other.yml", BASH_ONLY_PREFLIGHT)
     assert ccm.check(quiet=True) == 1
+
+
+# ---- pinned runners: named jobs may pin a fixed hosted image, with a reason ----------------
+
+
+def _support_with_pins(root: Path, pins: dict) -> None:
+    import json
+
+    data = {
+        "schema_version": 1,
+        "root_project": ">=3.10,<3.14",
+        "standalone_skills_minimum": "3.9",
+        "allowed_self_hosted_runner_categories": [],
+        "standalone_workflow_jobs": [
+            "ci.yml:market-calendar-compat",
+            "packaged-deps-nightly.yml:smoke",
+        ],
+        "pinned_runner_jobs": pins,
+    }
+    _write(root, "config/python-support.json", json.dumps(data) + "\n")
+
+
+PIN = {"runner": "ubuntu-24.04", "reason": "ubuntu-latest has no Python 3.9"}
+
+
+def _ci_with_metadata_on(runner: str) -> str:
+    return COMPLIANT_CI.replace(
+        "  metadata:\n    runs-on: ubuntu-latest\n", f"  metadata:\n    runs-on: {runner}\n"
+    )
+
+
+def test_pinned_job_may_use_its_pinned_runner(project: Path, capsys: pytest.CaptureFixture):
+    _compliant_tree(project)
+    _support_with_pins(project, {"ci.yml:metadata": PIN})
+    _write(project, ".github/workflows/ci.yml", _ci_with_metadata_on("ubuntu-24.04"))
+    assert ccm.check(quiet=True) == 0, capsys.readouterr().out
+
+
+def test_unlisted_job_on_a_fixed_image_still_fails(project: Path, capsys: pytest.CaptureFixture):
+    _compliant_tree(project)
+    _support_with_pins(project, {})
+    _write(project, ".github/workflows/ci.yml", _ci_with_metadata_on("ubuntu-24.04"))
+    assert ccm.check(quiet=True) == 1
+    assert "ci.yml:metadata: runner target 'ubuntu-24.04' is outside supported set" in (
+        capsys.readouterr().out
+    )
+
+
+def test_pinned_job_on_another_fixed_image_fails(project: Path, capsys: pytest.CaptureFixture):
+    _compliant_tree(project)
+    _support_with_pins(project, {"ci.yml:metadata": PIN})
+    _write(project, ".github/workflows/ci.yml", _ci_with_metadata_on("ubuntu-22.04"))
+    assert ccm.check(quiet=True) == 1
+    assert "'ubuntu-22.04' is outside supported set" in capsys.readouterr().out
+
+
+def test_stale_pin_must_be_removed(project: Path, capsys: pytest.CaptureFixture):
+    _compliant_tree(project)
+    _support_with_pins(project, {"ci.yml:metadata": PIN})  # job is back on ubuntu-latest
+    assert ccm.check(quiet=True) == 1
+    out = capsys.readouterr().out
+    assert "pinned_runner_jobs entry ci.yml:metadata" in out
+    assert "remove the entry" in out
+
+
+@pytest.mark.parametrize(
+    "pin",
+    [
+        {"runner": "cool-os", "reason": "x"},
+        {"runner": "ubuntu-24.04", "reason": ""},
+        {"runner": "ubuntu-24.04"},
+    ],
+)
+def test_invalid_pin_entry_fails(project: Path, capsys: pytest.CaptureFixture, pin: dict):
+    _compliant_tree(project)
+    _support_with_pins(project, {"ci.yml:metadata": pin})
+    _write(project, ".github/workflows/ci.yml", _ci_with_metadata_on("ubuntu-24.04"))
+    assert ccm.check(quiet=True) == 1
+    assert "invalid pinned_runner_jobs entry ci.yml:metadata" in capsys.readouterr().out
+
+
+def test_repository_passes_with_its_pins():
+    assert ccm.check(quiet=True) == 0
