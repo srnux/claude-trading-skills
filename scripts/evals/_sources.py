@@ -21,6 +21,9 @@ VENDOR_DIR = REPO_ROOT / "skills" / "swing-candidate-metrics" / "scripts"
 CONFIG_PATH = REPO_ROOT / "config" / "evals" / "data-source-evals.yaml"
 FMP_ONLY_ROUTES = "bars_levels=fmp;bars_returns=fmp;quotes=fmp"
 LATEST_TRADES_URL = "https://data.alpaca.markets/v2/stocks/trades/latest"
+# Tauric error kinds that mean "Tauric does not have this": counted as a miss against Tauric.
+# Every other kind (outage, rate limit, quota, key) says nothing about coverage: not checked.
+TAURIC_MISS_KINDS = frozenset({"unsupported", "invalid", "no_data"})
 
 
 class BudgetExhausted(Exception):
