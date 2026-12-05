@@ -15,7 +15,7 @@ A source that fails leaves the affected fields null with a note; it never stops 
 
 Usage:
   python3 skills/swing-candidate-metrics/scripts/metrics.py \\
-    --tickers LH BDX ABBV --hold-days 15 \\
+    --tickers LH:25 BDX ABBV --hold-days 15 \\
     --portfolio state/portfolio.md --output-dir reports/
 
 Keys: FMP_API_KEY and/or ALPACA_API_KEY + ALPACA_SECRET_KEY (at least one); TAURIC_API_KEY is
@@ -82,6 +82,8 @@ TICKER_FIELDS = (
     "next_earnings",
     "earnings_in_hold",
     "earnings_near_hold_end",
+    "hold_days",
+    "hold_until",
     "analyst_target_mean",
     "analyst_target_mean_eur",
     "target_headroom_pct",
@@ -484,6 +486,8 @@ def _atr(rows: list, notes: list):
 def ticker_metrics(ticker, hold_days, data, rate, today, spy_rows, spy_risk) -> tuple:
     """(metrics dict, returns rows) for one candidate."""
     out = dict.fromkeys(TICKER_FIELDS)
+    out["hold_days"] = hold_days
+    out["hold_until"] = session_after(today, hold_days).isoformat()
     notes: list = []
     sources: dict = {}
 
@@ -670,8 +674,14 @@ def events_block(today: date, hold_days: int, rate, events_fn) -> dict:
     return block
 
 
-def build_report(tickers, hold_days, holdings, data, rate, today, now, events_fn=None) -> dict:
-    """The whole JSON report (keyed by ticker, plus correlation, market_events, fx, meta)."""
+def build_report(
+    tickers, hold_days, holdings, data, rate, today, now, events_fn=None, hold_by_ticker=None
+) -> dict:
+    """The whole JSON report (keyed by ticker, plus correlation, market_events, fx, meta).
+
+    ``hold_days`` is the default hold in sessions; ``hold_by_ticker`` overrides it per ticker
+    (``{"LH": 25}``). The event-odds window covers the longest hold."""
+    holds = {t: int((hold_by_ticker or {}).get(t, hold_days)) for t in tickers}
     if isinstance(data, MarketData):
         data.unfinished_session = unfinished_session(now)
     spy = data.bars(BENCHMARK, RETURNS_DAYS, "returns")
@@ -681,16 +691,18 @@ def build_report(tickers, hold_days, holdings, data, rate, today, now, events_fn
     candidate_rows: dict = {}
     for ticker in tickers:
         report[ticker], candidate_rows[ticker] = ticker_metrics(
-            ticker, hold_days, data, rate, today, spy["rows"], spy_risk
+            ticker, holds[ticker], data, rate, today, spy["rows"], spy_risk
         )
     report["correlation"] = correlation_block(tickers, holdings, candidate_rows, data)
-    report["market_events"] = events_block(today, hold_days, rate, events_fn)
+    longest = max(holds.values(), default=hold_days)
+    report["market_events"] = events_block(today, longest, rate, events_fn)
     report["fx"] = _fx.to_json(rate)
     report["meta"] = {
         "generated_at": now.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "as_of": today.isoformat(),
         "hold_days": hold_days,
         "hold_until": session_after(today, hold_days).isoformat(),
+        "hold_days_by_ticker": holds,
         "benchmark": BENCHMARK,
         "benchmark_source": spy["source"],
         "tickers": list(tickers),
@@ -744,6 +756,43 @@ def _events_table(events: list, rate) -> list:
     return lines
 
 
+def _hold_overrides(report: dict) -> str:
+    """'; LH 25 sessions (to 2027-01-08)' for every ticker whose hold is not the default."""
+    meta = report["meta"]
+    parts = [
+        f"{t} {h} sessions (to {report[t]['hold_until']})"
+        for t, h in (meta.get("hold_days_by_ticker") or {}).items()
+        if h != meta["hold_days"]
+    ]
+    return f"; {', '.join(parts)}" if parts else ""
+
+
+def parse_tickers(values) -> tuple:
+    """``(tickers, hold_by_ticker)`` from ``--tickers`` values; ``LH:25`` sets LH's hold to 25
+    sessions. Upper-cased, first occurrence wins. Raises ValueError on a bad hold."""
+    tickers, holds = [], {}
+    for raw in values:
+        text = raw.strip()
+        if not text:
+            continue
+        symbol, sep, hold = text.partition(":")
+        symbol = symbol.strip().upper()
+        days = None
+        if sep:
+            try:
+                days = int(hold)
+            except ValueError:
+                raise ValueError(f"bad hold in {raw!r}: use TICKER:SESSIONS, e.g. LH:25") from None
+            if days < 1:
+                raise ValueError(f"bad hold in {raw!r}: sessions must be at least 1")
+        if symbol in tickers:
+            continue
+        tickers.append(symbol)
+        if days is not None:
+            holds[symbol] = days
+    return tickers, holds
+
+
 def render_markdown(report: dict, rate) -> str:
     meta = report["meta"]
     tickers = meta["tickers"]
@@ -751,7 +800,7 @@ def render_markdown(report: dict, rate) -> str:
         f"# Swing Candidate Metrics — {meta['as_of']}",
         "",
         f"Generated {meta['generated_at']}. Hold period: {meta['hold_days']} sessions "
-        f"(to {meta['hold_until']}). Benchmark: {meta['benchmark']}.",
+        f"(to {meta['hold_until']}){_hold_overrides(report)}. Benchmark: {meta['benchmark']}.",
         "",
     ]
     if rate is not None:
@@ -944,10 +993,15 @@ def _parser() -> argparse.ArgumentParser:
         "--tickers",
         nargs="+",
         required=True,
-        help="candidate tickers, US-listed only (e.g. LH BDX); .DE/.CO and other non-US "
-        "symbols are rejected",
+        help="candidate tickers, US-listed only (e.g. LH BDX); TICKER:SESSIONS sets that "
+        "ticker's own hold (LH:25); .DE/.CO and other non-US symbols are rejected",
     )
-    parser.add_argument("--hold-days", type=int, default=15, help="hold period in sessions")
+    parser.add_argument(
+        "--hold-days",
+        type=int,
+        default=15,
+        help="hold period in sessions for tickers without their own (TICKER:SESSIONS)",
+    )
     parser.add_argument(
         "--portfolio",
         default="state/portfolio.md",
@@ -973,7 +1027,11 @@ def _run(argv, data, events_fn, now) -> int:
     if args.hold_days < 1:
         print("error: --hold-days must be at least 1", file=sys.stderr)
         return 1
-    wanted = list(dict.fromkeys(t.strip().upper() for t in args.tickers if t.strip()))
+    try:
+        wanted, hold_by_ticker = parse_tickers(args.tickers)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     tickers = [t for t in wanted if is_tauric_symbol(t)]
     rejected = [t for t in wanted if t not in tickers]
     if rejected:
@@ -998,7 +1056,9 @@ def _run(argv, data, events_fn, now) -> int:
 
     portfolio = Path(args.portfolio)
     holdings = portfolio_reader.read_holdings(portfolio)
-    report = build_report(tickers, args.hold_days, holdings, data, rate, today, now, events_fn)
+    report = build_report(
+        tickers, args.hold_days, holdings, data, rate, today, now, events_fn, hold_by_ticker
+    )
     if rejected:
         report["meta"]["notes"].append(
             "rejected non-US candidates (US-listed only): " + ", ".join(rejected)
