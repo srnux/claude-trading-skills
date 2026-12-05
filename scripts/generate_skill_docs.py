@@ -215,8 +215,8 @@ def parse_api_requirements(claude_md: Path) -> dict[str, dict]:
 
 
 def _slugify(name: str) -> str:
-    """Convert a display name to a directory slug."""
-    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    """Convert a display name to a directory slug ("Stockbee 20% Study" -> stockbee-20pct-study)."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("%", "pct")).strip("-")
 
 
 # ---------------------------------------------------------------------------
@@ -855,7 +855,7 @@ def _title_case(slug: str) -> str:
         "cot": "COT",
     }
     words = slug.split("-")
-    return " ".join(acronyms.get(w, w.capitalize()) for w in words)
+    return " ".join(acronyms.get(w, re.sub(r"^(\d+)pct$", r"\1%", w).capitalize()) for w in words)
 
 
 def _extract_section(sections: dict, keys: list[str]) -> str:
