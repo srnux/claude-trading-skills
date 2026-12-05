@@ -24,7 +24,7 @@ the script keeps FMP out of the bar and quote chains.
 | `last_close`, `last_close_eur` | USD, EUR | Last settled close as traded (levels chain). |
 | `data_sources` | map | Source that answered each chain, plus `returns_price_basis`. |
 | `route_notes` | list | Sources passed over and why, risk-statistic caveats, missing data. |
-| `provisional_dates` | list | Sessions left out because the source flagged them provisional. |
+| `provisional_dates` | list | Sessions left out: flagged provisional by the source, or today's unfinished US session before 16:00 New York time. |
 | `rs_vs_spy_3m`, `rs_vs_spy_6m` | percentage points | Return of the stock minus return of SPY over 3 and 6 calendar months. |
 | `breakout_volume_ratio` | ratio | Last session's volume ÷ average volume of the 50 sessions before it (levels chain). |
 | `atr14`, `atr14_eur` | USD, EUR | Wilder 14-session average true range (levels chain). |
@@ -42,7 +42,7 @@ the script keeps FMP out of the bar and quote chains.
 | `analyst_target_mean`, `analyst_target_mean_eur` | USD, EUR | Mean analyst price target. |
 | `target_headroom_pct` | % | `analyst_target_mean` ÷ `last_close` − 1, × 100. |
 | `company_name` | text | Company name when a source gave one (news is searched by name, never by ticker). |
-| `catalysts` | list | News behind large recent moves (searched by company name; at most 12 searches per ticker, the rest listed as not searched). |
+| `catalysts` | list | News behind large recent moves (searched by company name; at most 12 searches per ticker, the rest listed as not searched). A move that was not searched says why: no news source, or the source failure (e.g. `tauric: invalid`). |
 
 ## Top-level blocks
 
