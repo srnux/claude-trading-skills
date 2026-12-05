@@ -116,9 +116,13 @@ def volume_stats(pairs, thresholds: dict) -> dict:
     }
 
 
-def universe_health_care(http_get: Callable | None = None) -> list[str]:
+def universe_health_care(
+    http_get: Callable | None = None, exclude: list[str] | None = None
+) -> list[str]:
+    """S&P 500 health care names plus SPY, minus symbols the reference cannot check."""
+    skip = set(exclude or [])
     syms = [r["symbol"] for r in sp500_constituents(http_get) if r["sector"] == "Health Care"]
-    return syms + ["SPY"]
+    return [s for s in syms + ["SPY"] if s not in skip]
 
 
 def _fmp_rows(data) -> list[dict]:
