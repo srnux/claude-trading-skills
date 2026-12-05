@@ -13,12 +13,25 @@ the ``news`` capability (``query, since=, until=, limit=``) and, when the name i
 status ``none`` and a note that news was not searched; a source that failed or refused the
 request gets a note naming the failure instead. Neither is "no catalyst". Search windows are
 sent as ISO 8601 instants (``2026-11-04T00:00:00Z``); Tauric refuses a bare date.
+
+A one-word name ("Labcorp") also matches other companies, so every result is checked before
+it can become the catalyst. For a US ticker the search is filtered by Tauric's instrument tag
+(``instrument=security:LH``). An article counts only when the company is named in its
+headline or summary (whole word, any case) or the ticker appears as ``(LH)``, ``NYSE:LH`` or
+``$LH``; the first word of a longer name ("Motorola" for Motorola Solutions) counts only in an
+article that also carries the tag. Tags alone are not trusted: "LH" is also Lufthansa's code, so a tagged article that
+never names the company is reported as a doubtful match and not used. Among named articles a
+single-company tag (``match: company``) beats a multi-company roundup (``roundup``), which
+beats an article without tags (``name``); an article inside the window still beats a later one.
 """
 
 from __future__ import annotations
 
 import re
 from datetime import date, timedelta
+
+from _data_routes import is_tauric_symbol
+from _tauric_data import tauric_symbol
 
 NEWS_LIMIT = 10
 MAX_SEARCHES = 12
@@ -140,10 +153,61 @@ def _article(item) -> dict:
     return inner if isinstance(inner, dict) else (item if isinstance(item, dict) else {})
 
 
-def _search(router, query: str, since: str, until: str) -> tuple:
+def instrument_tag(ticker: str):
+    """Tauric's instrument tag for a US ticker (BRK-B -> security:BRK.B); None otherwise."""
+    return f"security:{tauric_symbol(ticker)}" if is_tauric_symbol(ticker) else None
+
+
+def _word(phrase: str):
+    return re.compile(rf"(?<!\w){re.escape(phrase)}(?!\w)", re.IGNORECASE)
+
+
+def _name_patterns(name: str, ticker: str, by_ticker: bool) -> tuple:
+    """(full, short): ways an article names the company. ``full`` is a marked ticker or the
+    whole name; ``short`` is the name's first word, trusted only next to the instrument tag."""
+    t = re.escape(tauric_symbol(ticker))
+    marked = [rf"\((?:[A-Z]+:)?{t}\)", rf"\b[A-Z]{{2,8}}:{t}\b", rf"\${t}\b"]
+    full = [re.compile(p) for p in marked]
+    short = []
+    if not by_ticker and name:
+        full.append(_word(name))
+        first = name.split()[0]
+        if first != name and len(first) >= 4:
+            short.append(_word(first))
+    return full, short
+
+
+def _relevance(item, tag, patterns) -> tuple:
+    """(match, tags): match is company|roundup|name, or doubtful|unrelated (not usable)."""
+    info = _article(item)
+    notes = info.get("annotations") if isinstance(info.get("annotations"), dict) else {}
+    tags = [str(x) for x in (notes.get("instruments") or [])]
+    summary = notes.get("summary") or []
+    text = " ".join([str(info.get("title") or "")] + [str(x) for x in summary if x])
+    full, short = patterns
+    tagged = tag is not None and tag in tags
+    named = any(p.search(text) for p in full) or (tagged and any(p.search(text) for p in short))
+    if tagged and named:
+        return ("company" if len(tags) == 1 else "roundup"), tags
+    if tagged:
+        return "doubtful", tags
+    return ("name" if named else "unrelated"), tags
+
+
+_RANK = {"company": 0, "roundup": 1, "name": 2}
+
+
+def _late(item, end: date) -> bool:
+    """True when the article was published after the search window's last day."""
+    published = _day(_article(item).get("published_at"))
+    return published is not None and published > end
+
+
+def _search(router, query: str, since: str, until: str, tag=None) -> tuple:
     """(articles, searched, source, notes) for one window; never raises."""
+    filters = {"instrument": tag} if tag else {}
     try:
-        routed = router.fetch("news", query, since=since, until=until, limit=NEWS_LIMIT)
+        routed = router.fetch("news", query, since=since, until=until, limit=NEWS_LIMIT, **filters)
     except Exception as exc:  # noqa: BLE001 - search trouble is a note, never a crash
         return [], False, None, [f"search failed ({type(exc).__name__})"]
     notes = list(getattr(routed, "notes", []) or [])
@@ -169,7 +233,8 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
         "published_at", "after_move", "unreliable", "note", "searches": [...]}]``. The window
         is the move's session through the next trading session (weekdays; a Friday move
         searches through Monday); an article published after that date is flagged
-        ``after_move``. At most 12 moves are searched per ticker (the largest by absolute
+        ``after_move``. Each found entry has ``match`` (company, roundup or name; see the
+        module docstring) and each search counts the ``dropped`` results. At most 12 moves are searched per ticker (the largest by absolute
         move, most recent first on ties); the rest are listed as not searched. Searching
         stops after the first answer whose route notes show not_configured, rate_limited or
         quota, and the remaining moves are listed as not searched.
@@ -179,8 +244,12 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
         return []
     name, name_source, name_note = resolve_company_name(ticker, company_name, router)
     query = name if name_source == "ticker" else clean_company_name(name)
+    by_ticker = name_source == "ticker"
+    tag = instrument_tag(ticker)
+    patterns = _name_patterns(query, ticker, by_ticker)
+    label = ticker if by_ticker else query
     one_word_note = None
-    if name_source != "ticker" and len(query.split()) == 1:
+    if not by_ticker and len(query.split()) == 1:
         one_word_note = (
             f"query is the single word '{query}'; matches may be unrelated to the company"
         )
@@ -203,8 +272,11 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
         if skip:
             articles, searched, source, notes = [], False, None, [skip]
         else:
-            articles, searched, source, notes = _search(router, query, since, until)
+            articles, searched, source, notes = _search(router, query, since, until, tag)
             stop = _stop_reason(notes)
+        judged = [(item, *_relevance(item, tag, patterns)) for item in articles]
+        usable = [(i, j) for i, j in enumerate(judged) if j[1] in _RANK]
+        doubtful = [j for j in judged if j[1] == "doubtful"]
         search = {
             "query": query,
             "since": since,
@@ -212,6 +284,7 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
             "searched": searched,
             "source": source,
             "results": len(articles),
+            "dropped": len(articles) - len(usable),
             "notes": notes,
         }
         entry = {
@@ -222,32 +295,47 @@ def find_catalysts(ticker, company_name, bars, router, lookback=60, min_move_pct
             "publisher": None,
             "published_at": None,
             "after_move": False,
-            "unreliable": name_source == "ticker",
+            "match": None,
+            "unreliable": by_ticker,
             "note": None,
             "searches": [search],
         }
-        pick = None
-        for item in articles:
-            published = _day(_article(item).get("published_at"))
-            late = published is not None and published > end
-            if pick is None or (pick[1] and not late):
-                pick = (item, late)
+
+        pick = min(usable, key=lambda u: (_late(u[1][0], end), _RANK[u[1][1]], u[0]), default=None)
         if pick is not None:
-            info = _article(pick[0])
+            item, match, tags = pick[1]
+            info = _article(item)
+            late = _late(item, end)
             entry.update(
                 status="found",
                 headline=info.get("title"),
                 publisher=info.get("publisher"),
                 published_at=info.get("published_at"),
-                after_move=pick[1],
+                after_move=late,
+                match=match,
             )
-            if pick[1]:
-                entry["note"] = "only articles published after the move were found"
+            extra = []
+            if late:
+                extra.append("only articles published after the move were found")
+            if match == "roundup":
+                extra.append(f"article covers {len(tags)} companies, not only {label}")
+            entry["note"] = "; ".join(extra) or None
+        elif doubtful:
+            title = _article(doubtful[0][0]).get("title")
+            entry["note"] = (
+                f"only doubtful matches: tagged {ticker} but '{label}' is in neither headline "
+                f"nor summary (e.g. '{title}')"
+            )
+        elif articles:
+            n = search["dropped"]
+            entry["note"] = (
+                f"no article about {label} found ({n} result{'s' if n != 1 else ''} not about {label} dropped)"
+            )
         elif skip:
             entry["note"] = skip
         elif not searched:
             entry["note"] = _not_searched_note(notes)
-        if one_word_note:
+        if one_word_note and entry["match"] == "name":
             entry["note"] = f"{entry['note']}; {one_word_note}" if entry["note"] else one_word_note
         if name_note:
             entry["note"] = f"{entry['note']}; {name_note}" if entry["note"] else name_note
