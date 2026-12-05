@@ -335,3 +335,26 @@ def test_institutional_holders_limit_within_api_cap():
     client, seen = _client([_reply({"data": []})])
     client.institutional_holders("AAPL")
     assert "limit=25" in seen[0]["url"]
+
+
+@pytest.mark.parametrize(
+    "given, sent",
+    [("BRK-B", "BRK.B"), ("BF-B", "BF.B"), ("BRK.B", "BRK.B"), ("AAPL", "AAPL")],
+)
+def test_share_class_dash_is_sent_as_dot(given, sent):
+    # Tauric answers "unsupported" for BRK-B and BF-B; it knows share classes as BRK.B, BF.B.
+    client, seen = _client([_reply({"data": {}})] * 3)
+    client.analyst(given)
+    client.profile(given)
+    client.calendar(given)
+    for request in seen:
+        assert f"/v1/securities/{sent}/" in request["url"]
+
+
+def test_quotes_send_share_class_as_dot_and_key_by_callers_symbol():
+    reply = {"data": [_quote_item("BRK.B"), _quote_item("AAPL")], "errors": []}
+    client, seen = _client([_reply(reply)])
+    out = client.quotes(["BRK-B", "AAPL"])
+    assert json.loads(seen[0]["body"])["instruments"] == ["security:BRK.B", "security:AAPL"]
+    assert set(out) == {"BRK-B", "AAPL"}
+    assert out["BRK-B"]["symbol"] == "BRK-B"
