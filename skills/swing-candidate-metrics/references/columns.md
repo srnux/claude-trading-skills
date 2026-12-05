@@ -42,7 +42,7 @@ the script keeps FMP out of the bar and quote chains.
 | `analyst_target_mean`, `analyst_target_mean_eur` | USD, EUR | Mean analyst price target. |
 | `target_headroom_pct` | % | `analyst_target_mean` ÷ `last_close` − 1, × 100. |
 | `company_name` | text | Company name when a source gave one (news is searched by name, never by ticker). |
-| `catalysts` | list | News behind large recent moves (searched by company name; at most 12 searches per ticker, the rest listed as not searched). A move that was not searched says why: no news source, or the source failure (e.g. `tauric: invalid`). |
+| `catalysts` | list | News behind large recent moves (searched by company name; at most 12 searches per ticker, the rest listed as not searched). A move that was not searched says why: no news source, or the source failure (e.g. `tauric: invalid`). Results must be about the company: the search is filtered by the instrument tag (`security:LH`) and an article counts only when its headline or summary names the company (or shows `(LH)`, `NYSE:LH`, `$LH`). `match` is `company` (tagged with this stock alone), `roundup` (tagged with several companies; the note says how many) or `name` (named, no tag). A tagged article that never names the company is a doubtful match and is not used; each search's `dropped` counts the results set aside. |
 
 ## Top-level blocks
 
