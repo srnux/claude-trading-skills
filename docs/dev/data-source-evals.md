@@ -17,6 +17,11 @@ plain-language meaning next to the number. Each verdict line says PASS, FAIL or 
 what it decides. NOT CHECKED means the run had too little data or ran out of calls. It is never a
 pass. USD amounts are followed by their EUR value; ratios, bp (1 bp = 0.01%) and counts are not.
 
+When Tauric answers that it does not have something (error kind `unsupported`, `invalid` or
+`no_data`, or an empty news result), E4 and E5 count that item as a miss against Tauric: a missing
+target or date, a news precision of 0. A temporary failure (outage, rate limit, quota, key problem)
+says nothing about coverage, so that item stays NOT CHECKED.
+
 ## The call budget
 
 Every live run has `--max-calls` (default 600). When it is reached the run stops cleanly and the

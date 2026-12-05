@@ -14,7 +14,13 @@ import re
 import sys
 from datetime import date, timedelta
 
-from scripts.evals._sources import VENDOR_DIR, BudgetExhausted, CallBudget, Sources
+from scripts.evals._sources import (
+    TAURIC_MISS_KINDS,
+    VENDOR_DIR,
+    BudgetExhausted,
+    CallBudget,
+    Sources,
+)
 
 if str(VENDOR_DIR) not in sys.path:
     sys.path.insert(0, str(VENDOR_DIR))
@@ -395,8 +401,10 @@ def run_e4(
                 break
             except TauricError as exc:
                 notes.append(f"tauric: {exc.kind} on {sym}")
-                not_checked.append(f"earnings {sym} (tauric: {exc.kind})")
-                continue
+                if exc.kind not in TAURIC_MISS_KINDS:
+                    not_checked.append(f"earnings {sym} (tauric: {exc.kind})")
+                    continue
+                answer = None  # Tauric does not have it: a missing date, counted against it
             tauric_dates[sym] = ((answer or {}).get("earnings") or {}).get("earnings_date")
             earnings_done.append(sym)
 
@@ -433,7 +441,10 @@ def run_e4(
                 break
             except TauricError as exc:
                 notes.append(f"tauric: {exc.kind} on {sym}")
-                not_checked.append(f"analyst {sym} (tauric: {exc.kind})")
+                if exc.kind in TAURIC_MISS_KINDS:
+                    answers[sym] = None  # Tauric does not have it: a missing target
+                else:
+                    not_checked.append(f"analyst {sym} (tauric: {exc.kind})")
 
     # Everything not processed is listed once, with the reason.
     if tauric is None:

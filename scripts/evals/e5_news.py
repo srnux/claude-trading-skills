@@ -11,7 +11,13 @@ import re
 import sys
 from urllib.parse import unquote, urlparse
 
-from scripts.evals._sources import VENDOR_DIR, BudgetExhausted, CallBudget, Sources
+from scripts.evals._sources import (
+    TAURIC_MISS_KINDS,
+    VENDOR_DIR,
+    BudgetExhausted,
+    CallBudget,
+    Sources,
+)
 
 if str(VENDOR_DIR) not in sys.path:
     sys.path.insert(0, str(VENDOR_DIR))
@@ -110,7 +116,24 @@ class _Stop(Exception):
     pass
 
 
-def _arm(articles: list[dict], names: list[str], k: int) -> dict:
+def _search(ask, tauric, query: str, limit: int) -> tuple[list[dict], str | None]:
+    """News for one query, plus why Tauric served nothing (a miss), or None when it served some.
+
+    A refusal Tauric gives because it does not have the answer (TAURIC_MISS_KINDS) and an empty
+    result both count as a miss. Any other failure propagates and leaves the ticker unchecked.
+    """
+    try:
+        articles = ask(tauric.news_search, query, limit=limit) or []
+    except TauricError as exc:
+        if exc.kind not in TAURIC_MISS_KINDS:
+            raise
+        return [], f"tauric: {exc.kind}"
+    return articles, (None if articles else "no articles")
+
+
+def _arm(articles: list[dict], names: list[str], k: int, missed: str | None = None) -> dict:
+    if missed:
+        return {"precision": 0.0, "missed": missed, "articles": []}
     return {
         "precision": precision(articles, names, k),
         "articles": [
@@ -219,10 +242,10 @@ def run_e5(
                 if not query_name:
                     not_checked.append(f"{sym} (no company name known)")
                     continue
-                by_name = ask(tauric.news_search, query_name, limit=limit)
+                by_name, name_missed = _search(ask, tauric, query_name, limit)
                 # The one permitted symbol-text news call in the repo: E5's comparison arm sends
                 # the bare ticker to measure how much worse it is than the company-name query.
-                by_symbol = ask(tauric.news_search, sym, limit=limit)
+                by_symbol, symbol_missed = _search(ask, tauric, sym, limit)
             except _Stop:
                 break
             except BudgetExhausted:
@@ -232,15 +255,12 @@ def run_e5(
                 notes.append(f"tauric: {exc.kind} on {sym}")
                 not_checked.append(f"{sym} (tauric: {exc.kind})")
                 continue
-            if not by_name:
-                not_checked.append(f"{sym} (empty news result for the name search)")
-                continue
             results[sym] = {
                 "names": names,
                 "query_name": query_name,
                 "arms": {
-                    "name": _arm(by_name, names, limit),
-                    "symbol": _arm(by_symbol or [], names, limit),
+                    "name": _arm(by_name, names, limit, name_missed),
+                    "symbol": _arm(by_symbol, names, limit, symbol_missed),
                 },
             }
 

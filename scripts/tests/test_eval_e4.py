@@ -4,6 +4,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(
     0, str(Path(__file__).resolve().parents[2] / "skills" / "swing-candidate-metrics" / "scripts")
@@ -369,3 +371,46 @@ def test_score_e4_missing_prediction_for_reporter_is_incorrect(tmp_path):
     assert r["tauric"]["correct"] == 2
     assert "no prediction: tauric M2" in r["not_checked"]
     assert r["tauric"]["pass"] is False
+
+
+# ---- "Tauric does not have it" counts as a miss, not as not-checked -----------------------
+
+
+class RefusingTauric(FakeTauric):
+    def __init__(self, refuse: dict, **kw):
+        super().__init__(**kw)
+        self.refuse = refuse  # symbol -> error kind
+
+    def calendar(self, sym):
+        if sym in self.refuse:
+            raise TauricError(self.refuse[sym], "no")
+        return super().calendar(sym)
+
+    def analyst(self, sym):
+        if sym in self.refuse:
+            raise TauricError(self.refuse[sym], "no")
+        return super().analyst(sym)
+
+
+@pytest.mark.parametrize("kind", ["unsupported", "invalid", "no_data"])
+def test_run_e4_refused_symbol_counts_as_missing_target(kind):
+    tauric = RefusingTauric({"B": kind}, dates={"A": "2027-02-01"})
+    fmp = FakeFmp(_fmp_rows(["A", "B"]))
+    res = run_e4(_sources(tauric, fmp), ["A", "B"], ["A", "B"], CFG, CallBudget(100))
+    by = {v["name"]: v for v in res["verdicts"]}
+    assert res["metrics"]["analyst"]["n"] == 2
+    assert res["metrics"]["analyst"]["present"] == 1
+    assert by["Tauric analyst targets"]["pass"] is False  # 1 of 2 is under 95%
+    assert "incomplete" not in by["Tauric analyst targets"]["reason"]
+    assert "incomplete" not in by["Tauric earnings dates"]["reason"]
+    assert res["predictions"]["B"]["tauric"] is None
+    assert not any(n.startswith(("analyst B", "earnings B")) for n in res["not_checked"])
+
+
+def test_run_e4_temporary_outage_stays_not_checked():
+    tauric = RefusingTauric({"B": "unavailable"}, dates={"A": "2027-02-01"})
+    fmp = FakeFmp(_fmp_rows(["A", "B"]))
+    res = run_e4(_sources(tauric, fmp), ["A", "B"], ["A", "B"], CFG, CallBudget(100))
+    by = {v["name"]: v for v in res["verdicts"]}
+    assert by["Tauric analyst targets"]["pass"] is None
+    assert "analyst B (tauric: unavailable)" in res["not_checked"]

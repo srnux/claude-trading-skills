@@ -228,3 +228,48 @@ def test_judge_sheet_newline_in_title_single_row():
     rows = [ln for ln in sheet.splitlines() if ln.startswith("| T0")]
     assert len(rows) == 1
     assert "a b c" in rows[0]
+
+
+# ---- "Tauric refuses or has nothing" counts as a miss (precision 0), not as not-checked --
+
+
+class RefusingNews(FakeTauric):
+    def __init__(self, budget, names, news, refuse):
+        super().__init__(budget, names, news)
+        self.refuse = refuse  # query -> error kind
+
+    def news_search(self, q, limit=8):
+        if q in self.refuse:
+            self.budget.spend()
+            raise TauricError(self.refuse[q], "no")
+        return super().news_search(q, limit=limit)
+
+
+def test_refused_ticker_query_scores_zero_and_keeps_coverage():
+    budget = CallBudget(1000)
+    s = Sources(tauric=RefusingNews(budget, {}, _news(30), {"T0": "invalid"}))
+    res = run_e5(s, _tickers(30), CFG, budget)
+    assert res["not_checked"] == []
+    assert res["results"]["T0"]["arms"]["symbol"]["precision"] == 0.0
+    assert res["results"]["T0"]["arms"]["symbol"]["missed"] == "tauric: invalid"
+    assert res["metrics"]["symbol_scored"] == 30
+    name_v = next(v for v in res["verdicts"] if "name" in v["name"].lower())
+    assert name_v["pass"] is True
+
+
+def test_empty_name_result_scores_zero_not_unchecked():
+    budget = CallBudget(1000)
+    news = _news(30)
+    news["Name0"] = []
+    s = Sources(tauric=FakeTauric(budget, {}, news))
+    res = run_e5(s, _tickers(30), CFG, budget)
+    assert res["not_checked"] == []
+    assert res["results"]["T0"]["arms"]["name"]["precision"] == 0.0
+    assert res["results"]["T0"]["arms"]["name"]["missed"] == "no articles"
+
+
+def test_temporary_outage_stays_not_checked():
+    budget = CallBudget(1000)
+    s = Sources(tauric=RefusingNews(budget, {}, _news(30), {"T0": "unavailable"}))
+    res = run_e5(s, _tickers(30), CFG, budget)
+    assert "T0 (tauric: unavailable)" in res["not_checked"]
