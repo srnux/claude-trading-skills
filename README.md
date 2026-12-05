@@ -28,8 +28,19 @@ Everything from upstream works as before. On top of it:
 | --- | --- | --- |
 | **Intraday day-trading skills** — [`intraday-scanner`](docs/en/skills/intraday-scanner.md), [`intraday-entry-timer`](docs/en/skills/intraday-entry-timer.md), [`intraday-exit-planner`](docs/en/skills/intraday-exit-planner.md), [`intraday-time-machine`](docs/en/skills/intraday-time-machine.md), [`intraday-alerts`](docs/en/skills/intraday-alerts.md) | An opening-range-breakout pipeline: scan US stocks, time the entry bar by bar, set stop/target/flat-by time before buying, replay the plan 10,000 times on the stock's last 60 days, then alert on stop, target and close. Position Sizer gains an `--intraday-plan` mode for one whole-share bracket order. See [the workflow](#intraday-opening-range-breakout-advanced-satellite). | None (free Yahoo data) |
 | **EU + UK earnings calendar** — [`earnings-calendar`](skills/earnings-calendar/SKILL.md) | A European region covering ~335 EU and UK large caps on their local listings (DE, FR, NL, IT, ES, UK, Nordics, BE/IE/AT/PT). Market cap in EUR for sorting, estimates in the reporting currency, projected dates flagged. FMP's calendar on standard plans is US-only. | None (`yfinance`) |
-| **Workflow slash commands** — [`commands/`](commands/) | `/regime` runs the daily market-regime check, `/swing` the swing-opportunity workflow (accepts EU/US tickers), `/close-trade` records a closed or trimmed trade and runs the postmortem. Each follows its manifest in [`workflows/`](workflows/). | Per workflow |
+| **Workflow slash commands** — [`commands/`](commands/) | `/regime` runs the daily market-regime check, `/swing` the swing-opportunity workflow (accepts EU/US tickers), `/close-trade` records a closed or trimmed trade and runs the postmortem. Each follows its manifest in [`workflows/`](workflows/). `/swing --deep` adds the `swing-quant` and `swing-risk` research agents from [`agents/`](agents/). Install both once, see below. | Per workflow |
 | **Explained uptrend report** — [`uptrend-analyzer`](skills/uptrend-analyzer/SKILL.md) | Each run also writes `uptrend_analysis_<ts>.html`: the same data as the Markdown report, with a "how to read" intro, a ratio scale, and for each value what it measures and what today's reading means. Readable without the methodology reference. | None |
+
+### Installing the slash commands and agents
+
+Claude Code loads slash commands only from `.claude/commands/` and agents only from `.claude/agents/`. Both folders are git-ignored, so a fresh clone has neither, and `/swing --deep` cannot start its agents. Copy them once, then restart Claude Code:
+
+```bash
+python3 scripts/install_claude_extras.py           # copies commands/*.md and agents/*.md into .claude/
+python3 scripts/install_claude_extras.py --check   # reports what is missing or out of date; changes nothing
+```
+
+A copy you edited is kept and reported as `differs`; `--force` replaces it with the repo version. Run it again after a pull that changes `commands/` or `agents/`. `python3 scripts/doctor.py` also warns when they are missing.
 
 ## Disclaimer
 

@@ -108,12 +108,32 @@ def dependency_checks(root):
     return checks
 
 
+def claude_extras_check(root):
+    """Slash commands and agents copied into .claude/ (git-ignored, so not in a fresh clone)."""
+    try:
+        from scripts import install_claude_extras as extras
+    except ImportError:
+        import install_claude_extras as extras
+    items = extras.status(root)
+    pending = [f"{i['kind']}/{i['name']}" for i in items if i["state"] != "up_to_date"]
+    if not pending:
+        return check("claude-extras", "ok", f"{len(items)} slash commands and agents installed.")
+    return check(
+        "claude-extras",
+        "warning",
+        f"{len(pending)} of {len(items)} slash commands or agents missing or out of date in "
+        ".claude/ (e.g. " + ", ".join(pending[:3]) + ").",
+        "Run python3 scripts/install_claude_extras.py, then restart Claude Code.",
+    )
+
+
 def build_report(root=ROOT, environ=None, version=None):
     environ = os.environ if environ is None else environ
     version = sys.version_info if version is None else version
     checks = [python_check(root, version)]
     checks.extend(dependency_checks(root))
     checks.append(distribution_check("pre-commit"))
+    checks.append(claude_extras_check(root))
     for provider, names in (
         ("FMP", ("FMP_API_KEY",)),
         ("FINVIZ", ("FINVIZ_API_KEY",)),
