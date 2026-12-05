@@ -6,5 +6,19 @@
   "standalone_workflow_jobs": [
     "ci.yml:market-calendar-compat",
     "packaged-deps-nightly.yml:smoke"
-  ]
+  ],
+  "pinned_runner_jobs": {
+    "ci.yml:market-calendar-compat": {
+      "runner": "ubuntu-24.04",
+      "reason": "ubuntu-latest (Ubuntu 26.04) has no Python 3.9 for actions/setup-python"
+    },
+    "docs-site.yml:build": {
+      "runner": "ubuntu-24.04",
+      "reason": "ubuntu-latest (Ubuntu 26.04) has no Ruby 3.3.9 for ruby/setup-ruby"
+    },
+    "packaged-deps-nightly.yml:smoke": {
+      "runner": "ubuntu-24.04",
+      "reason": "ubuntu-latest (Ubuntu 26.04) has no Python 3.9 for actions/setup-python"
+    }
+  }
 }

@@ -38,6 +38,9 @@ SELF_HOSTED_PLATFORM_LABELS = {"linux", "windows", "macos"}
 RECOGNIZED_SELF_HOSTED_CATEGORIES = {
     f"self-hosted-{platform}" for platform in SELF_HOSTED_PLATFORM_LABELS
 } | {"self-hosted-unknown", "self-hosted-ambiguous"}
+# A pinned hosted image, e.g. ubuntu-24.04, windows-2022, macos-14. Only jobs listed in
+# config/python-support.json "pinned_runner_jobs" may use one, each with a reason.
+PINNED_RUNNER_RE = re.compile(r"^(ubuntu|windows|macos)-\d+(\.\d+)?$")
 DEFAULT_REQUIRES_PYTHON = ">=3.11.5,<3.14"
 COMPAT_JOBS = ("compat-smoke", "compat-nightly")
 DOC = "docs/dev/compatibility-matrix.md"
@@ -306,6 +309,34 @@ def _bound_range(python_expr: str) -> tuple[str, str]:
     return (lower.group(1) if lower else "0", upper.group(1) if upper else "999")
 
 
+def _pinned_runner_jobs(raw, errors: list[str]) -> dict[str, str]:
+    """Valid ``pinned_runner_jobs`` entries as {"<workflow>:<job>": runner}.
+
+    Each entry needs a pinned hosted image (``PINNED_RUNNER_RE``) and a non-empty reason;
+    an invalid entry is reported and grants nothing.
+    """
+    if not isinstance(raw, dict):
+        errors.append(f"{PYTHON_SUPPORT} has invalid pinned_runner_jobs (expected an object)")
+        return {}
+    pinned: dict[str, str] = {}
+    for job, entry in raw.items():
+        runner = entry.get("runner") if isinstance(entry, dict) else None
+        reason = entry.get("reason") if isinstance(entry, dict) else None
+        if (
+            not isinstance(runner, str)
+            or not PINNED_RUNNER_RE.fullmatch(runner)
+            or not isinstance(reason, str)
+            or not reason.strip()
+        ):
+            errors.append(
+                f"{PYTHON_SUPPORT} has invalid pinned_runner_jobs entry {job} "
+                "(needs a pinned hosted runner such as ubuntu-24.04 and a reason)"
+            )
+            continue
+        pinned[str(job)] = runner
+    return pinned
+
+
 def _check_os_and_python_policy(
     all_results: dict[str, JobResult],
     python_expr: str,
@@ -313,11 +344,17 @@ def _check_os_and_python_policy(
     standalone_jobs: set[str],
     allowed_self_hosted: set[str],
     errors: list[str],
+    pinned: dict[str, str] | None = None,
 ) -> None:
     lower, upper = _bound_range(python_expr)
+    pinned = pinned or {}
     for qualified_job, result in all_results.items():
         for combo in result.combos:
-            if combo.os not in SUPPORTED_OS and combo.os not in allowed_self_hosted:
+            if (
+                combo.os not in SUPPORTED_OS
+                and combo.os not in allowed_self_hosted
+                and combo.os != pinned.get(qualified_job)
+            ):
                 errors.append(
                     f"{qualified_job}: runner target {combo.os!r} is outside supported set"
                 )
@@ -392,6 +429,8 @@ def check(quiet: bool = False, as_json: bool = False) -> int:
             f"{sorted(unknown_self_hosted)}"
         )
 
+    pinned = _pinned_runner_jobs(support.get("pinned_runner_jobs", {}), errors)
+
     declared = _declared_from_doc()
     if not declared or all(not v["os"] for v in declared.values()):
         errors.append(f"{DOC} missing compatible compat_matrix job mapping")
@@ -425,13 +464,22 @@ def check(quiet: bool = False, as_json: bool = False) -> int:
         standalone_jobs,
         allowed_self_hosted,
         errors,
+        pinned,
     )
+    for job, runner in sorted(pinned.items()):
+        result = all_results.get(job)
+        if result is None or runner not in {c.os for c in result.combos}:
+            errors.append(
+                f"{PYTHON_SUPPORT} pinned_runner_jobs entry {job} no longer runs on "
+                f"{runner}; remove the entry"
+            )
 
     payload = {
         "ok": not errors,
         "errors": errors,
         "python_requires": python_expr or DEFAULT_REQUIRES_PYTHON,
         "allowed_self_hosted_runner_categories": sorted(allowed_self_hosted),
+        "pinned_runner_jobs": pinned,
         "declared": declared,
         "actual": actual,
     }

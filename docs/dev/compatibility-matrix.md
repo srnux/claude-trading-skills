@@ -116,6 +116,14 @@ labels, not an OS matrix. The checker classifies a list such as
 dynamic, or non-self-hosted label lists fail closed. These runner categories
 remain separate from the documented GitHub-hosted OS set above.
 
+A job may run on a pinned GitHub-hosted image (for example `ubuntu-24.04`) only when
+`config/python-support.json` lists it under `pinned_runner_jobs` with that runner and a reason.
+This is for a job whose toolchain the newest image lacks: Python 3.9 and Ruby 3.3.9 are not
+available on Ubuntu 26.04, so the market-calendar clean room, the docs-site build and the
+packaged-deps nightly smoke run on `ubuntu-24.04`. An entry whose job no longer uses its pinned
+runner fails the check until it is removed, so a pin cannot outlive its reason. Pins do not
+change the supported OS set.
+
 A *runtime* rejection of "this unsupported combination reached a runner" is **out of scope** for a
 static checker: a static tool cannot observe the live runner. This is a deliberate, documented
 reduction so the gap between "enforce" and the current implementation is explicit.
