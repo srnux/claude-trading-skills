@@ -17,7 +17,7 @@ sys.path.insert(0, str(REPO_ROOT / "skills" / "swing-candidate-metrics" / "scrip
 import _fx  # noqa: E402
 
 COMMANDS = {
-    "e1": "daily bars: Tauric vs FMP/Alpaca close and volume agreement",
+    "e1": "daily bars: Tauric and Alpaca vs a reference (yfinance or FMP)",
     "e4": "analyst, earnings dates and T-bill series sampling",
     "e4-score": "score a completed E4 sample",
     "e5": "news precision by company name vs bare ticker",

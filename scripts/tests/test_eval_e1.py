@@ -125,7 +125,7 @@ def test_provisional_sessions_excluded():
     src = Sources(tauric=FakeTauric(b, provisional=DATES[:2]), alpaca=FakeAlpaca(b), fmp=FakeFmp(b))
     res = run_e1(src, ["AAA"], CFG, b)
     assert res["provisional_excluded"] == 2
-    assert res["per_symbol"]["AAA"]["tauric_vs_fmp_adj"]["n"] == 23
+    assert res["per_symbol"]["AAA"]["tauric_vs_ref_adj"]["n"] == 23
 
 
 def test_missing_source_not_failed():
@@ -162,15 +162,15 @@ def test_quota_stops_tauric_only():
     assert verdicts["Alpaca bars"]["pass"] is True
     assert verdicts["Tauric bars"]["pass"] is None
     assert all(v["pass"] is not True for v in res["verdicts"] if v["name"] == "Tauric bars")
-    assert res["per_symbol"]["C"]["alpaca_vs_fmp"]["n"] == 25
+    assert res["per_symbol"]["C"]["alpaca_vs_ref"]["n"] == 25
 
 
 def test_no_adjclose_not_comparable():
     b = CallBudget(50)
     src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=FakeFmp(b, adj=False))
     res = run_e1(src, ["AAA"], CFG, b)
-    assert res["metrics"]["tauric_vs_fmp_adj"] == "not comparable (no FMP adjClose)"
-    assert res["metrics"]["alpaca_vs_fmp"]["close"]["n"] == 25
+    assert res["metrics"]["tauric_vs_ref_adj"] == "not comparable (no fmp adjClose)"
+    assert res["metrics"]["alpaca_vs_ref"]["close"]["n"] == 25
 
 
 def test_every_metric_explained():
@@ -269,7 +269,7 @@ def test_short_tauric_history_is_not_a_pass_and_shows_the_gap():
     verdicts = {v["name"]: v for v in res["verdicts"]}
     assert verdicts["Tauric bars"]["pass"] is not True
     assert verdicts["Alpaca bars"]["pass"] is True
-    detail = res["per_symbol"]["A"]["tauric_vs_fmp_adj"]
+    detail = res["per_symbol"]["A"]["tauric_vs_ref_adj"]
     assert detail["n"] == 30 and detail["missing"] == 252 - 30 - e1_prices.EDGE_SLACK
     assert res["metrics"]["missing_share"]["tauric"] > 0.8
     assert "A (tauric: short history)" in res["not_checked"]
@@ -284,8 +284,8 @@ def test_edge_slack_excuses_a_few_sessions_only():
         "provisional_dates": [],
     }
     res = run_e1(src, ["A"], _long_cfg(), b)
-    assert res["per_symbol"]["A"]["alpaca_vs_fmp"]["missing"] == 0
-    assert res["per_symbol"]["A"]["tauric_vs_fmp_adj"]["missing"] == 3  # 8 recent, 5 excused
+    assert res["per_symbol"]["A"]["alpaca_vs_ref"]["missing"] == 0
+    assert res["per_symbol"]["A"]["tauric_vs_ref_adj"]["missing"] == 3  # 8 recent, 5 excused
 
 
 def test_smoke_run_below_min_symbols_is_not_checked():
@@ -305,7 +305,7 @@ def test_fmp_reference_from_another_source_is_not_checked():
         "dataSource": "tauric",
     }
     res = run_e1(src, ["A"], CFG, b)
-    assert "A (FMP reference not from FMP)" in res["not_checked"]
+    assert "A (fmp reference not from fmp)" in res["not_checked"]
     assert all(v["pass"] is None for v in res["verdicts"])
     assert res["per_symbol"]["A"] == {}
 
@@ -316,7 +316,7 @@ def test_fmp_reference_with_foreign_route_source_is_not_checked():
     fmp.last_route_source = "alpaca"
     src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=fmp)
     res = run_e1(src, ["A"], CFG, b)
-    assert "A (FMP reference not from FMP)" in res["not_checked"]
+    assert "A (fmp reference not from fmp)" in res["not_checked"]
 
 
 def test_config_sets_e1_min_symbols_to_10():
@@ -340,7 +340,7 @@ def _run_with_tauric_dates(dates):
 def test_one_missing_day_stays_compared_and_is_counted():
     dates = [d for i, d in enumerate(LONG) if i != 100]
     res, verdicts = _run_with_tauric_dates(dates)
-    assert res["per_symbol"]["A"]["tauric_vs_fmp_adj"]["missing"] == 1
+    assert res["per_symbol"]["A"]["tauric_vs_ref_adj"]["missing"] == 1
     assert not any("short history" in n for n in res["not_checked"])
     assert verdicts["Tauric bars"]["pass"] is False  # 1/252 is over missing_share 0.002
 
@@ -348,6 +348,122 @@ def test_one_missing_day_stays_compared_and_is_counted():
 def test_twelve_missing_days_compared_but_fails_on_missing_share():
     dates = [d for i, d in enumerate(LONG) if not 50 <= i < 62]
     res, verdicts = _run_with_tauric_dates(dates)
-    assert res["per_symbol"]["A"]["tauric_vs_fmp_adj"]["missing"] == 12
+    assert res["per_symbol"]["A"]["tauric_vs_ref_adj"]["missing"] == 12
     assert not any("short history" in n for n in res["not_checked"])
     assert verdicts["Tauric bars"]["pass"] is False
+
+
+# --- yfinance as the reference (the user's FMP plan serves no history) ---
+
+YF_CFG = {**CFG, "reference": "yfinance"}
+
+
+class FakeYf:
+    def __init__(self, budget=None, adj=True):
+        self.budget, self.adj, self.calls = budget, adj, []
+
+    def get_historical_prices(self, sym, days, purpose="returns"):
+        if self.budget:
+            self.budget.spend(1)
+        self.calls.append(sym)
+        hist = [dict(r, dataSource="yfinance") for r in rows(adj=self.adj)]
+        return {"symbol": sym, "historical": hist, "dataSource": "yfinance"}
+
+
+class ExplodingFmp:
+    def get_historical_prices(self, *a, **k):
+        raise AssertionError("FMP must not be called when the reference is yfinance")
+
+
+def test_yfinance_reference_is_used_when_configured():
+    b = CallBudget(100)
+    yf = FakeYf(b)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=ExplodingFmp(), yfinance=yf)
+    res = run_e1(src, ["A"], YF_CFG, b)
+    assert yf.calls == ["A"]
+    assert res["metrics"]["reference"] == "yfinance"
+    assert res["per_symbol"]["A"]["tauric_vs_ref_adj"]["n"] == 25
+    assert res["per_symbol"]["A"]["alpaca_vs_ref"]["n"] == 25
+    assert [v["pass"] for v in res["verdicts"]] == [True, True]
+    assert "yfinance" in res["sources_used"]
+
+
+def test_yfinance_reference_missing_is_not_checked():
+    b = CallBudget(100)
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), fmp=FakeFmp(b), yfinance=None)
+    res = run_e1(src, ["A"], YF_CFG, b)
+    assert [v["pass"] for v in res["verdicts"]] == [None, None]
+    assert res["verdicts"][0]["reason"] == "no yfinance reference (not configured)"
+
+
+def test_yfinance_reference_from_another_source_is_not_checked():
+    b = CallBudget(100)
+    yf = FakeYf(b)
+    yf.get_historical_prices = lambda sym, days, purpose="returns": {
+        "historical": [dict(r, dataSource="fmp") for r in rows()],
+        "dataSource": "fmp",
+    }
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), yfinance=yf)
+    res = run_e1(src, ["A"], YF_CFG, b)
+    assert "A (yfinance reference not from yfinance)" in res["not_checked"]
+
+
+def test_config_uses_yfinance_reference():
+    from scripts.evals._sources import load_config
+
+    assert load_config()["e1"]["reference"] == "yfinance"
+
+
+def test_yfinance_client_maps_columns_and_symbols():
+    import pandas as pd
+
+    from scripts.evals._sources import YFinanceReference
+
+    seen = {}
+
+    def fake_history(symbol, start):
+        seen["symbol"] = symbol
+        idx = pd.to_datetime(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"])
+        return pd.DataFrame(
+            {
+                "Close": [10.0, 11.0, 12.0, None],
+                "Adj Close": [9.5, 10.5, 11.5, 12.5],
+                "Volume": [100, 200, 300, 400],
+            },
+            index=idx,
+        )
+
+    out = YFinanceReference(history=fake_history).get_historical_prices("BRK.B", 2)
+    assert seen["symbol"] == "BRK-B"
+    assert out["dataSource"] == "yfinance"
+    # the row without a close is dropped, then only the newest `days` rows are kept
+    assert out["historical"] == [
+        {
+            "date": "2026-12-02",
+            "close": 11.0,
+            "adjClose": 10.5,
+            "volume": 200,
+            "dataSource": "yfinance",
+        },
+        {
+            "date": "2026-12-03",
+            "close": 12.0,
+            "adjClose": 11.5,
+            "volume": 300,
+            "dataSource": "yfinance",
+        },
+    ]
+
+
+def test_reference_with_too_few_days_is_not_checked_for_both():
+    b = CallBudget(100)
+    yf = FakeYf(b)
+    yf.get_historical_prices = lambda sym, days, purpose="returns": {
+        "historical": [dict(r, dataSource="yfinance") for r in rows(dates=DATES[:1])],
+        "dataSource": "yfinance",
+    }
+    src = Sources(tauric=FakeTauric(b), alpaca=FakeAlpaca(b), yfinance=yf)
+    res = run_e1(src, ["A"], {**YF_CFG, "days": 20}, b)
+    assert "A (yfinance: reference has only 1 of 20 days)" in res["not_checked"]
+    assert res["per_symbol"]["A"] == {}
+    assert [v["pass"] for v in res["verdicts"]] == [None, None]

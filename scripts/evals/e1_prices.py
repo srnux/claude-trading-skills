@@ -1,4 +1,6 @@
-"""E1: do Tauric and Alpaca daily bars agree with FMP, close for close and volume for volume.
+"""E1: do Tauric and Alpaca daily bars agree with a reference, close for close and volume too.
+
+The reference is yfinance or FMP (config ``e1.reference``; default fmp when unset).
 
 The verdicts decide whether Tauric and Alpaca keep their places in the routing chains.
 """
@@ -25,40 +27,42 @@ from _tauric_data import TauricError  # noqa: E402
 ALPACA_BATCH = 50
 STOP_KINDS = {"quota", "rate_limited", "not_configured"}
 MIN_SYMBOLS = 10  # default; config e1.min_symbols overrides
-SHORT_HISTORY_BELOW = 0.9  # compared rows under this share of FMP rows: short history
+SHORT_HISTORY_BELOW = 0.9  # compared rows under this share of reference rows: short history
 EDGE_SLACK = 5  # sessions at either window edge that may be missing without counting
 MIN_SESSIONS = 20
-NO_ADJ = "not comparable (no FMP adjClose)"
 
 EXPLANATIONS = {
-    "tauric_vs_fmp_adj": "Tauric against FMP's dividend-adjusted close; both should adjust alike.",
-    "alpaca_vs_fmp": "Alpaca against FMP's plain close (split-adjusted only).",
-    "tauric_vs_fmp_adj.close.n": "How many trading days were compared (more is stronger proof).",
-    "tauric_vs_fmp_adj.close.median_abs_bp": (
+    "reference": "Which source the prices were checked against (yfinance or FMP).",
+    "tauric_vs_ref_adj": (
+        "Tauric against the reference's dividend-adjusted close; both should adjust alike."
+    ),
+    "alpaca_vs_ref": "Alpaca against the reference's plain close (split-adjusted only).",
+    "tauric_vs_ref_adj.close.n": "How many trading days were compared (more is stronger proof).",
+    "tauric_vs_ref_adj.close.median_abs_bp": (
         "Typical price gap in basis points (1 bp = 0.01%); under 2 means near-identical."
     ),
-    "tauric_vs_fmp_adj.close.share_over_10bp": (
+    "tauric_vs_ref_adj.close.share_over_10bp": (
         "Share of days the gap exceeded 0.10%; under 0.5% of days is acceptable."
     ),
-    "tauric_vs_fmp_adj.close.pass_median": "True when the typical gap is small enough.",
-    "tauric_vs_fmp_adj.close.pass_tail": "True when big-gap days are rare enough.",
-    "tauric_vs_fmp_adj.volume.n": "How many trading days had volume compared.",
-    "tauric_vs_fmp_adj.volume.share_within": "Share of days volume was within 5% of FMP's.",
-    "tauric_vs_fmp_adj.volume.pass": "True when at least 95% of days agree on volume.",
-    "alpaca_vs_fmp.close.n": "How many trading days were compared (more is stronger proof).",
-    "alpaca_vs_fmp.close.median_abs_bp": (
+    "tauric_vs_ref_adj.close.pass_median": "True when the typical gap is small enough.",
+    "tauric_vs_ref_adj.close.pass_tail": "True when big-gap days are rare enough.",
+    "tauric_vs_ref_adj.volume.n": "How many trading days had volume compared.",
+    "tauric_vs_ref_adj.volume.share_within": "Share of days volume was within 5% of the reference's.",
+    "tauric_vs_ref_adj.volume.pass": "True when at least 95% of days agree on volume.",
+    "alpaca_vs_ref.close.n": "How many trading days were compared (more is stronger proof).",
+    "alpaca_vs_ref.close.median_abs_bp": (
         "Typical price gap in basis points (1 bp = 0.01%); under 2 means near-identical."
     ),
-    "alpaca_vs_fmp.close.share_over_10bp": (
+    "alpaca_vs_ref.close.share_over_10bp": (
         "Share of days the gap exceeded 0.10%; under 0.5% of days is acceptable."
     ),
-    "alpaca_vs_fmp.close.pass_median": "True when the typical gap is small enough.",
-    "alpaca_vs_fmp.close.pass_tail": "True when big-gap days are rare enough.",
-    "alpaca_vs_fmp.volume.n": "How many trading days had volume compared.",
-    "alpaca_vs_fmp.volume.share_within": "Share of days volume was within 5% of FMP's.",
-    "alpaca_vs_fmp.volume.pass": "True when at least 95% of days agree on volume.",
-    "missing_share.tauric": "Share of FMP trading days Tauric has no bar for (should be ~0).",
-    "missing_share.alpaca": "Share of FMP trading days Alpaca has no bar for (should be ~0).",
+    "alpaca_vs_ref.close.pass_median": "True when the typical gap is small enough.",
+    "alpaca_vs_ref.close.pass_tail": "True when big-gap days are rare enough.",
+    "alpaca_vs_ref.volume.n": "How many trading days had volume compared.",
+    "alpaca_vs_ref.volume.share_within": "Share of days volume was within 5% of the reference's.",
+    "alpaca_vs_ref.volume.pass": "True when at least 95% of days agree on volume.",
+    "missing_share.tauric": "Share of reference trading days Tauric has no bar for (should be ~0).",
+    "missing_share.alpaca": "Share of reference trading days Alpaca has no bar for (should be ~0).",
     "provisional_excluded": "Tauric sessions still marked provisional; left out of the stats.",
 }
 
@@ -140,24 +144,24 @@ def _excuse_edges(a: list[dict], b: list[dict]) -> list[dict]:
     return [r for r in b if r["date"] not in excused]
 
 
-def _is_fmp_reference(raw, rows: list[dict], route_source) -> bool:
-    """True only when the answer is stamped as FMP's own and no other route served it.
+def _is_reference(raw, rows: list[dict], route_source, name: str) -> bool:
+    """True only when the answer is stamped as the reference's own and no other route served it.
 
-    The vendored client stamps every "returns" answer and its rows with the source that served
-    it (``dataSource``); an answer from Tauric, Alpaca or yfinance must never serve as the FMP
-    reference. An unstamped answer cannot be verified, so it does not qualify either.
+    The vendored FMP client stamps every "returns" answer and its rows with the source that
+    served it (``dataSource``), and so does the yfinance reference; an answer from another source
+    must never serve as the reference. An unstamped answer cannot be verified either.
     """
-    if route_source not in (None, "fmp", "cache"):
+    if route_source not in (None, name, "cache"):
         return False
-    if isinstance(raw, dict) and raw.get("dataSource") != "fmp":
+    if isinstance(raw, dict) and raw.get("dataSource") != name:
         return False
-    return all(r.get("dataSource") == "fmp" for r in rows)
+    return all(r.get("dataSource") == name for r in rows)
 
 
 def _long_enough(cmp: dict, thresholds: dict) -> bool:
-    """False (short history) only when compared rows are under 90% of the FMP rows.
+    """False (short history) only when compared rows are under 90% of the reference rows.
 
-    Smaller gaps stay compared; each missing FMP date counts toward missing_share, which fails
+    Smaller gaps stay compared; each missing reference date counts toward missing_share, which fails
     the verdict above the missing_share threshold.
     """
     return cmp["n"] > 0 and cmp["n"] >= SHORT_HISTORY_BELOW * cmp["expected"]
@@ -246,8 +250,15 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
     days = cfg["days"]
     min_symbols = cfg.get("min_symbols", MIN_SYMBOLS)
     notes = list(sources.notes)
-    tauric, alpaca, fmp = sources.tauric, sources.alpaca, sources.fmp
-    not_configured = [n for n, s in (("tauric", tauric), ("alpaca", alpaca), ("fmp", fmp)) if not s]
+    ref_name = cfg.get("reference", "fmp")
+    if ref_name not in ("fmp", "yfinance"):
+        raise ValueError(f"e1.reference must be fmp or yfinance, not {ref_name!r}")
+    no_adj = f"not comparable (no {ref_name} adjClose)"
+    tauric, alpaca = sources.tauric, sources.alpaca
+    fmp = sources.yfinance if ref_name == "yfinance" else sources.fmp  # the reference
+    not_configured = [
+        n for n, s in (("tauric", tauric), ("alpaca", alpaca), (ref_name, fmp)) if not s
+    ]
     per_symbol: dict[str, dict] = {s: {} for s in symbols}
     t_parts: list[dict] = []
     a_parts: list[dict] = []
@@ -297,13 +308,20 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             exhausted = True
             break
         except Exception as exc:  # noqa: BLE001
-            notes.append(f"fmp: error {type(exc).__name__} on {sym}")
-            not_checked.append(f"{sym} (FMP call failed)")
+            notes.append(f"{ref_name}: error {type(exc).__name__} on {sym}")
+            not_checked.append(f"{sym} ({ref_name} call failed)")
             failed.add(sym)
             continue
-        if not _is_fmp_reference(f_raw, f_rows, f_route):
-            notes.append(f"fmp: reference for {sym} was not served by FMP")
-            not_checked.append(f"{sym} (FMP reference not from FMP)")
+        if not _is_reference(f_raw, f_rows, f_route, ref_name):
+            notes.append(f"{ref_name}: reference for {sym} was not served by {ref_name}")
+            not_checked.append(f"{sym} ({ref_name} reference not from {ref_name})")
+            failed.add(sym)
+            continue
+        if len(f_rows) < SHORT_HISTORY_BELOW * days:
+            notes.append(f"{ref_name}: only {len(f_rows)} of {days} days for {sym}")
+            not_checked.append(
+                f"{sym} ({ref_name}: reference has only {len(f_rows)} of {days} days)"
+            )
             failed.add(sym)
             continue
         processed.add(sym)
@@ -314,7 +332,7 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             f_adj_basis = [r for r in f_rows if r["date"] not in prov]
             if any(r.get("adjClose") is None for r in f_adj_basis):
                 t_no_adj = True
-                per_symbol[sym]["tauric_vs_fmp_adj"] = NO_ADJ
+                per_symbol[sym]["tauric_vs_ref_adj"] = no_adj
             else:
                 cmp = _compare(t_rows, f_adj_basis, "adjClose", th)
                 t_parts.append(cmp)
@@ -322,7 +340,7 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
                     t_covered.add(sym)
                 else:
                     not_checked.append(f"{sym} (tauric: short history)")
-                per_symbol[sym]["tauric_vs_fmp_adj"] = _symbol_detail(cmp, th)
+                per_symbol[sym]["tauric_vs_ref_adj"] = _symbol_detail(cmp, th)
         elif tauric_live:
             notes.append(f"tauric: no bars for {sym}")
             not_checked.append(f"{sym} (tauric: no bars)")
@@ -333,7 +351,7 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
                 a_covered.add(sym)
             else:
                 not_checked.append(f"{sym} (alpaca: short history)")
-            per_symbol[sym]["alpaca_vs_fmp"] = _symbol_detail(cmp, th)
+            per_symbol[sym]["alpaca_vs_ref"] = _symbol_detail(cmp, th)
         elif alpaca is not None:
             notes.append(f"alpaca: no bars for {sym}")
             not_checked.append(f"{sym} (alpaca: no bars)")
@@ -344,7 +362,7 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
             f"{s} (budget exhausted)" for s in symbols if s not in processed and s not in failed
         ]
     elif fmp is None:
-        not_checked += [f"{s} (no FMP reference)" for s in symbols]
+        not_checked += [f"{s} (no {ref_name} reference)" for s in symbols]
     for name in not_configured:
         not_checked.append(f"{name} comparisons (not configured)")
     if tauric is not None and not tauric_live:
@@ -357,13 +375,13 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
         return None if agg is None or not agg["_expected"] else agg["_missing"] / agg["_expected"]
 
     t_share, a_share = share(t_agg), share(a_agg)
-    metrics: dict = {}
-    for key, agg, no_adj in (
-        ("tauric_vs_fmp_adj", t_agg, t_no_adj and not t_parts),
-        ("alpaca_vs_fmp", a_agg, False),
+    metrics: dict = {"reference": ref_name}
+    for key, agg, is_no_adj in (
+        ("tauric_vs_ref_adj", t_agg, t_no_adj and not t_parts),
+        ("alpaca_vs_ref", a_agg, False),
     ):
-        if no_adj:
-            metrics[key] = NO_ADJ
+        if is_no_adj:
+            metrics[key] = no_adj
         elif agg is None:
             metrics[key] = "not compared"
         else:
@@ -373,8 +391,8 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
 
     if tauric is None:
         t_reason = "not configured"
-    elif metrics["tauric_vs_fmp_adj"] == NO_ADJ:
-        t_reason = NO_ADJ
+    elif metrics["tauric_vs_ref_adj"] == no_adj:
+        t_reason = no_adj
     else:
         t_reason = "no comparable data"
     a_reason = "no comparable data"
@@ -383,7 +401,7 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
     elif alpaca is None:
         a_reason = "not configured"
     if fmp is None:
-        t_reason = a_reason = "no FMP reference (not configured)"
+        t_reason = a_reason = f"no {ref_name} reference (not configured)"
     verdicts = [
         _verdict(
             "Tauric bars",
@@ -416,6 +434,6 @@ def run_e1(sources: Sources, symbols: list[str], cfg: dict, budget: CallBudget) 
         "not_checked": not_checked,
         "notes": notes,
         "not_configured": not_configured,
-        "sources_used": [n for n in ("tauric", "alpaca", "fmp") if n not in not_configured],
+        "sources_used": [n for n in ("tauric", "alpaca", ref_name) if n not in not_configured],
         "budget": f"{budget.used} of {budget.max_calls} calls",
     }

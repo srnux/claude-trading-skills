@@ -24,21 +24,25 @@ report lists what was not checked. The budget is approximate: it counts one unit
 method call, and a method that pages through several requests internally still counts as 1. Use
 it as a safety stop, not as an exact bill.
 
-## E1 - daily prices: does Tauric agree with FMP and Alpaca?
+## E1 - daily prices: do Tauric and Alpaca agree with a reference?
 
 - Measures: daily close and volume for the S&P 500 health care names plus SPY over about a
-  year, compared across sources. Typical gap in bp, how often the gap is large, how often
+  year, compared with a reference source. Typical gap in bp, how often the gap is large, how often
   volume differs by more than 5%.
+- Reference: `e1.reference` in the config, `yfinance` (default in the config, free, no key) or
+  `fmp` (needs an FMP plan that serves historical EOD per symbol; a plan without it answers
+  HTTP 402 for most symbols). Tauric is compared with the reference's dividend-adjusted close,
+  Alpaca with its split-adjusted close.
 - Command: `uv run python scripts/evals/data_source_eval.py e1` (`--symbols A,B` to override).
-- Keys: Tauric, FMP; Alpaca is compared when configured.
+- Keys: Tauric; Alpaca is compared when configured; FMP only when it is the reference.
 - Calls: roughly a few per symbol, so a few hundred.
 - Decides: whether Tauric may be the first source for daily bars used for returns.
-- Rules that keep it honest: every FMP day the other source lacks counts as missing (only 5
-  sessions at either window edge are excused); a symbol whose compared days are under 90% of the FMP
-  days is NOT CHECKED ("short history"); smaller gaps stay compared and fail the verdict through
-  the missing-share limit (0.2%); an FMP reference
-  not stamped `dataSource: "fmp"` by the client is NOT CHECKED ("FMP reference not from FMP");
-  fewer than `e1.min_symbols` (10) symbols is a smoke run with every verdict NOT CHECKED.
+- Rules that keep it honest: every reference day the other source lacks counts as missing (only 5
+  sessions at either window edge are excused); a symbol whose compared days are under 90% of the
+  reference days is NOT CHECKED ("short history"); smaller gaps stay compared and fail the verdict
+  through the missing-share limit (0.2%); a reference answer not stamped with the reference's own
+  `dataSource` is NOT CHECKED ("<ref> reference not from <ref>"); fewer than `e1.min_symbols` (10)
+  symbols is a smoke run with every verdict NOT CHECKED.
 - Rerun: after a provider change, or about quarterly.
 
 ## E2 - quote freshness (snapshot mode, then scoring)

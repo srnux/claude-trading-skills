@@ -71,6 +71,7 @@ class Sources:
     tauric: Any = None
     alpaca: Any = None
     fmp: Any = None
+    yfinance: Any = None
     latest_trades: Callable[[list[str]], dict[str, dict]] | None = None
     event_odds: Any = None
     notes: list[str] = field(default_factory=list)
@@ -147,6 +148,45 @@ def alpaca_latest_trades(symbols: list[str], http_get: Callable | None = None) -
     return out
 
 
+def _yf_history(symbol: str, start: str):
+    import yfinance
+
+    return yfinance.Ticker(symbol).history(start=start, auto_adjust=False, actions=False)
+
+
+class YFinanceReference:
+    """Daily bars from Yahoo Finance in the FMP history shape, for the E1 reference.
+
+    ``close`` is Yahoo's split-adjusted close, ``adjClose`` its split- and dividend-adjusted
+    close; rows are stamped ``dataSource: "yfinance"``. Free, no key.
+    """
+
+    def __init__(self, history: Callable | None = None):
+        self._history = history or _yf_history
+
+    def get_historical_prices(self, symbol: str, days: int, purpose: str = "returns") -> dict:
+        from datetime import date, timedelta
+
+        start = (date.today() - timedelta(days=int(days * 1.6) + 10)).isoformat()
+        frame = self._history(symbol.replace(".", "-"), start)
+        out: list[dict] = []
+        if frame is not None:
+            for ts, row in frame.iterrows():
+                close, adj, vol = row.get("Close"), row.get("Adj Close"), row.get("Volume")
+                if close is None or close != close:  # None or NaN
+                    continue
+                out.append(
+                    {
+                        "date": ts.strftime("%Y-%m-%d"),
+                        "close": float(close),
+                        "adjClose": None if adj is None or adj != adj else float(adj),
+                        "volume": None if vol is None or vol != vol else int(vol),
+                        "dataSource": "yfinance",
+                    }
+                )
+        return {"symbol": symbol, "historical": out[-days:], "dataSource": "yfinance"}
+
+
 def build_sources(budget: CallBudget) -> Sources:
     """Build the budget-counted clients; a missing key gives None plus a note."""
     if str(VENDOR_DIR) not in sys.path:
@@ -190,6 +230,13 @@ def build_sources(budget: CallBudget) -> Sources:
         src.notes.append("fmp: not configured")
     else:
         src.fmp = _FmpOnlyProxy(fmp, budget)
+
+    try:
+        import yfinance  # noqa: F401
+
+        src.yfinance = _BudgetProxy(YFinanceReference(), budget)
+    except ImportError:
+        src.notes.append("yfinance: not installed")
 
     try:
         import _event_odds
