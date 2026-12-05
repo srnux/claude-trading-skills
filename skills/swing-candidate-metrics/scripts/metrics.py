@@ -32,6 +32,7 @@ import os
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -87,6 +88,9 @@ TICKER_FIELDS = (
     "company_name",
     "catalysts",
 )
+
+
+_NEW_YORK = ZoneInfo("America/New_York")
 
 
 class _Skip(Exception):
@@ -169,6 +173,20 @@ def earnings_near_hold_end(today: date, next_earnings, hold_days: int) -> bool:
 # --- data layer --------------------------------------------------------------------------------
 
 
+def unfinished_session(now: datetime):
+    """Today's New York date while the US session can still be running, else None.
+
+    Before 16:00 New York time on a weekday, a bar dated today is the session so far (live
+    sources such as Alpaca and Tauric return it): its volume is partial and its close is the
+    latest trade. Holidays and 13:00 early closes are not modelled; on those days a bar
+    dated today does not exist or is dropped until 16:00, which costs nothing but that day.
+    """
+    ny = now.astimezone(_NEW_YORK)
+    if ny.weekday() >= 5 or ny.hour >= 16:
+        return None
+    return ny.date().isoformat()
+
+
 def _clean_rows(rows, purpose: str, provisional) -> list:
     """Ascending rows with a usable close; provisional sessions and empty bars dropped."""
     skip = set(provisional or [])
@@ -207,6 +225,8 @@ class MarketData:
         self.yf = yf
         self.fmp_enabled = fmp_enabled
         self.names: dict = {}
+        # Set by build_report: a US bar with this date is unfinished and is dropped.
+        self.unfinished_session = None
         self._eu = Router({"yfinance": self._yf_bars})
         self._earnings = Router(
             {
@@ -244,6 +264,11 @@ class MarketData:
             basis = data.get("price_basis")
         else:
             rows, provisional, basis = data or [], [], None
+        today = self.unfinished_session
+        if today and is_tauric_symbol(symbol) and today not in provisional:
+            if any(str((r or {}).get("date") or "")[:10] == today for r in rows):
+                provisional.append(today)
+                notes.append(f"unfinished session {today} dropped (US market still open)")
         if purpose == "returns" and basis is None and rows:
             basis = (rows[0] or {}).get("price_basis")
         cleaned = _clean_rows(rows, purpose, provisional)
@@ -647,6 +672,8 @@ def events_block(today: date, hold_days: int, rate, events_fn) -> dict:
 
 def build_report(tickers, hold_days, holdings, data, rate, today, now, events_fn=None) -> dict:
     """The whole JSON report (keyed by ticker, plus correlation, market_events, fx, meta)."""
+    if isinstance(data, MarketData):
+        data.unfinished_session = unfinished_session(now)
     spy = data.bars(BENCHMARK, RETURNS_DAYS, "returns")
     spy_notes: list = [f"{BENCHMARK} bars_returns: {n}" for n in spy["notes"]]
     spy_risk = _risk(spy["rows"], spy_notes, f"{BENCHMARK} risk")

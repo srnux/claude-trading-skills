@@ -366,6 +366,57 @@ def test_provisional_bar_is_excluded():
     assert report["AAA"]["provisional_dates"] == [rows[0]["date"]]
 
 
+def _series_with_today_bar():
+    """AAA has an unfinished 2026-12-04 bar: 30 minutes of volume, price still moving."""
+    series = _series()
+    rows = make_rows(base=120, phase=0.1, end=date(2026, 12, 4))
+    rows[0] = dict(rows[0], volume=20_000)
+    series["AAA"] = rows
+    return series, rows
+
+
+def _report_at(now, series):
+    return metrics.build_report(
+        ["AAA"],
+        15,
+        [],
+        _data(series=series, tauric=_tauric()),
+        RATE,
+        TODAY,
+        now,
+        events_fn=_no_events,
+    )
+
+
+def test_unfinished_session_is_dropped_while_market_open():
+    series, rows = _series_with_today_bar()
+    report = _report_at(NOW, series)  # 2026-12-04 10:00 New York time
+    aaa = report["AAA"]
+    assert "2026-12-04" in aaa["provisional_dates"]
+    assert aaa["last_close"] == pytest.approx(rows[1]["close"])  # 12-03, the last full day
+    assert aaa["breakout_volume_ratio"] == pytest.approx(1.0)  # not 20k / 1M
+    assert any("unfinished" in n and "2026-12-04" in n for n in aaa["route_notes"])
+
+
+def test_session_is_kept_after_the_close():
+    series, rows = _series_with_today_bar()
+    after_close = datetime(2026, 12, 4, 21, 30, tzinfo=timezone.utc)  # 16:30 New York time
+    aaa = _report_at(after_close, series)["AAA"]
+    assert "2026-12-04" not in aaa["provisional_dates"]
+    assert aaa["last_close"] == pytest.approx(rows[0]["close"])
+
+
+def test_unfinished_session_rule():
+    ny_open = datetime(2026, 12, 2, 14, 58, tzinfo=timezone.utc)  # Wed 09:58 New York
+    assert metrics.unfinished_session(ny_open) == "2026-12-02"
+    pre_market = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)  # 07:00 New York
+    assert metrics.unfinished_session(pre_market) == "2026-12-02"
+    closed = datetime(2026, 12, 2, 21, 0, tzinfo=timezone.utc)  # 16:00 New York
+    assert metrics.unfinished_session(closed) is None
+    saturday = datetime(2026, 12, 5, 15, 0, tzinfo=timezone.utc)
+    assert metrics.unfinished_session(saturday) is None
+
+
 def test_events_window_is_hold_period():
     seen = {}
 
