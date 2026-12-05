@@ -44,9 +44,12 @@ left out the same way, with a route note, so a run during US hours measures the 
 
    ```bash
    python3 skills/swing-candidate-metrics/scripts/metrics.py \
-     --tickers LH BDX ABBV --hold-days 15 \
+     --tickers LH:25 BDX ABBV --hold-days 15 \
      --portfolio state/portfolio.md --output-dir reports/
    ```
+
+   `TICKER:SESSIONS` gives one ticker its own hold (here LH 25 sessions); the others use
+   `--hold-days`.
 
    Options: `--eurusd 1.08` pins the EUR rate, `--no-eur` shows USD only, `--no-events`
    skips the event odds.

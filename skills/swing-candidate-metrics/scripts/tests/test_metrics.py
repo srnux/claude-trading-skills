@@ -526,3 +526,64 @@ def test_raising_benchmark_source_degrades():
     assert report["AAA"]["beta"] is None and report["AAA"]["rs_vs_spy_3m"] is None
     assert report["AAA"]["vol_1y"] is not None
     assert any("SPY" in n for n in report["meta"]["notes"])
+
+
+# --- per-ticker hold period ------------------------------------------------------------------
+
+
+def test_each_ticker_uses_its_own_hold_period():
+    """MSI (no plan, 15) was measured on LH's 25 sessions when one --hold-days served all."""
+    report = metrics.build_report(
+        ["AAA", "BBB"],
+        15,
+        [],
+        _data(tauric=_tauric()),
+        RATE,
+        TODAY,
+        NOW,
+        events_fn=_no_events,
+        hold_by_ticker={"AAA": 25},
+    )
+    assert report["AAA"]["hold_days"] == 25 and report["BBB"]["hold_days"] == 15
+    assert report["AAA"]["hold_until"] == metrics.session_after(TODAY, 25).isoformat()
+    assert report["BBB"]["hold_until"] == metrics.session_after(TODAY, 15).isoformat()
+    ratio = report["AAA"]["sigma_hold_pct"] / report["BBB"]["sigma_hold_pct"]
+    vol_ratio = report["AAA"]["vol_1y"] / report["BBB"]["vol_1y"]
+    assert ratio == pytest.approx(vol_ratio * (25 / 15) ** 0.5, rel=0.01)
+    assert report["meta"]["hold_days_by_ticker"] == {"AAA": 25, "BBB": 15}
+    # the event window covers the longest hold
+    assert report["market_events"]["window"]["to"] == report["AAA"]["hold_until"]
+    md = metrics.render_markdown(report, RATE)
+    assert "AAA 25 sessions" in md
+
+
+def test_earnings_in_hold_follows_the_ticker_hold():
+    # TODAY is Fri 2026-12-04; earnings Mon 12-14 are 6 sessions away.
+    tauric = FakeTauric(calendar={"AAA": {"earnings": {"earnings_date": "2026-12-14"}}})
+    report = metrics.build_report(
+        ["AAA"], 5, [], _data(tauric=tauric), RATE, TODAY, NOW, _no_events, {"AAA": 10}
+    )
+    assert report["AAA"]["earnings_in_hold"] is True
+
+
+def test_parse_ticker_hold_syntax():
+    assert metrics.parse_tickers(["lh:25", "MSI", "LH"]) == (["LH", "MSI"], {"LH": 25})
+    for bad in (["LH:0"], ["LH:x"], ["LH:"]):
+        with pytest.raises(ValueError):
+            metrics.parse_tickers(bad)
+
+
+def test_main_accepts_ticker_hold_and_rejects_a_bad_one(tmp_path):
+    common = ["--portfolio", str(tmp_path / "none.md"), "--output-dir", str(tmp_path), "--no-eur"]
+    code = metrics.main(
+        ["--tickers", "AAA:25", "BBB", "--hold-days", "10", *common],
+        data=_data(tauric=_tauric()),
+        events_fn=_no_events,
+        now=NOW,
+    )
+    assert code == 0
+    import json as _json
+
+    out = _json.loads(next(tmp_path.glob("swing_metrics_*.json")).read_text(encoding="utf-8"))
+    assert out["AAA"]["hold_days"] == 25 and out["BBB"]["hold_days"] == 10
+    assert metrics.main(["--tickers", "AAA:0", *common], data=_data(), now=NOW) == 1

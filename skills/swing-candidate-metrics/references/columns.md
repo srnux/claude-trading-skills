@@ -39,6 +39,7 @@ the script keeps FMP out of the bar and quote chains.
 | `next_earnings` | date | Next earnings date on or after today. |
 | `earnings_in_hold` | bool | True when `next_earnings` is within the hold period (weekday sessions; exchange holidays are not removed). |
 | `earnings_near_hold_end` | bool | True when earnings fall after the computed hold end but within 2 weekday sessions of it. Exchange holidays are not removed, so the real hold can run a session longer than computed; treat this as possibly in the hold. |
+| `hold_days`, `hold_until` | sessions, date | The hold this ticker was measured on (its own `TICKER:SESSIONS`, else `--hold-days`) and the weekday session it ends on; `sigma_hold_pct` and the earnings flags use it. |
 | `analyst_target_mean`, `analyst_target_mean_eur` | USD, EUR | Mean analyst price target. |
 | `target_headroom_pct` | % | `analyst_target_mean` ÷ `last_close` − 1, × 100. |
 | `company_name` | text | Company name when a source gave one (news is searched by name, never by ticker). |
@@ -54,5 +55,5 @@ the script keeps FMP out of the bar and quote chains.
   `url`; the Markdown shows only the 3 most traded liquid markets per topic and counts the rest),
   `notes`, `context_only: true`. Never an input to a gate or a size.
 - `fx`: `{eurusd, as_of, source}` or null with `--no-eur`; resolved once per run.
-- `meta`: `generated_at`, `as_of`, `hold_days`, `hold_until`, `benchmark`, `tickers`,
+- `meta`: `generated_at`, `as_of`, `hold_days` / `hold_until` (the default hold), `hold_days_by_ticker`, `benchmark`, `tickers`,
   `holdings` (mapped portfolio rows), `notes`.
