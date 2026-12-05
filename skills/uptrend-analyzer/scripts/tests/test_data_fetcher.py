@@ -252,3 +252,25 @@ def test_build_summary_unknown_worksheet():
     sector_ts = {"custom_ws": {"ratio": 0.25, "ma_10": 0.24, "slope": 0.001, "trend": "up"}}
     result = build_summary_from_timeseries(sector_ts)
     assert result[0]["Sector"] == "custom_ws"
+
+
+# --- get_all_sector_latest: only the 11 sector worksheets ---
+
+
+def test_sector_latest_ignores_industry_worksheets():
+    """The timeseries also holds ~147 industry worksheets (ind_*). They are not sectors:
+    counting them as sectors broke the fallback when sector_summary.csv was missing."""
+    fetcher = UptrendDataFetcher()
+    row = {"ratio": 0.3, "ma_10": 0.3, "slope": 0.0, "trend": "up", "count": 1, "total": 3}
+    fetcher._timeseries_cache = [
+        {"worksheet": "all", "date": "2026-12-03", **row},
+        {"worksheet": "sec_technology", "date": "2026-12-02", **row},
+        {"worksheet": "sec_technology", "date": "2026-12-03", **row},
+        {"worksheet": "sec_energy", "date": "2026-12-03", **row},
+        {"worksheet": "ind_semiconductors", "date": "2026-12-03", **row},
+        {"worksheet": "ind_oilgasep", "date": "2026-12-03", **row},
+    ]
+    latest = fetcher.get_all_sector_latest()
+    assert sorted(latest) == ["sec_energy", "sec_technology"]
+    assert latest["sec_technology"]["date"] == "2026-12-03"
+    assert len(build_summary_from_timeseries(latest)) == 2
