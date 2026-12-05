@@ -38,7 +38,9 @@ from script output, never from mental arithmetic, so later steps cite it as
 Price basis follows the routing plan: breakout volume, ATR and the last close use the
 `levels` bar chain (split-only prices that match the broker); returns, volatility, VaR,
 beta and correlation use the `returns` chain (dividend-adjusted). Provisional or empty
-sessions are left out and listed in `provisional_dates`.
+sessions are left out and listed in `provisional_dates`. Before 16:00 New York time a US
+bar dated today is the unfinished session (partial volume, latest trade as close): it is
+left out the same way, with a route note, so a run during US hours measures the last full day.
 
 ---
 
