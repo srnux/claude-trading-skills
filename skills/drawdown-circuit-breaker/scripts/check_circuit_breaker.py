@@ -733,6 +733,36 @@ def evaluate_circuit_breaker(
     }
 
 
+def about_section(config: dict) -> list[str]:
+    """Plain-language explanation printed at the top of every report."""
+    cfg = {**asdict(CircuitConfig()), **(config or {})}
+    return [
+        "## About this report",
+        "",
+        "- **What it is:** a check of your own recent trading results, not of the market. "
+        "It reads the closed and trimmed trades in your trade journal (`state/theses/`) "
+        "and adds up the money you actually realized (gains and losses already booked).",
+        "- **What it is used for:** it is step 1 of `/swing`. It answers one question: "
+        "may I take a new trade today, or have I lost enough recently that I should pause? "
+        "It protects you from a losing streak turning into a big loss.",
+        "- **How to read it:** look at **Recommendation**.",
+        "  - `TRADING_ALLOWED`: no loss limit is hit; new trades may go ahead.",
+        f"  - `COOLDOWN`: your last {cfg['losing_streak_n']} closed trades were losses. "
+        f"Pause for {cfg['cooldown_hours']:g} hours after the last loss, so the next trade "
+        "is not a revenge trade.",
+        "  - `HALTED`: a loss limit is hit, so no new trades until the date in "
+        f"**Rationale**. Limits (share of account size): {cfg['max_daily_loss_pct']:g}% in "
+        f"one day, {cfg['weekly_drawdown_pct']:g}% in one week, "
+        f"{cfg['monthly_drawdown_pct']:g}% in one month. Example: with €20,000 and a "
+        f"{cfg['weekly_drawdown_pct']:g}% weekly limit, €"
+        f"{20000 * cfg['weekly_drawdown_pct'] / 100:,.0f} of realized losses in one week halts trading.",
+        "  - **Data quality** `OK` or `EMPTY_STATE` (no journal yet) is fine. `PARTIAL` means "
+        "a journal file could not be read; the check then halts until it is repaired.",
+        "- Only booked results count: an open position that is down does not trigger it.",
+        "",
+    ]
+
+
 def generate_markdown_report(result: dict) -> str:
     metrics = result["metrics"]
     lines = [
@@ -741,6 +771,7 @@ def generate_markdown_report(result: dict) -> str:
         f"**Recommendation:** {result['recommendation']}",
         f"**Data quality:** {result['data_quality']}",
         "",
+        *about_section(result.get("config")),
         "## Metrics",
         "",
         "| Metric | Value |",

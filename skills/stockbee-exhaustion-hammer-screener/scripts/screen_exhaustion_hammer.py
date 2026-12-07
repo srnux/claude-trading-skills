@@ -853,6 +853,37 @@ def score_to_rating(score: int) -> str:
     return "Reject"
 
 
+# Plain-language explanation printed at the top of every Markdown report.
+ABOUT_SECTION = [
+    "## About this report",
+    "",
+    "- **What it is:** a scan for Stockbee's *Exhaustion Hammer*: a strong stock that "
+    "has pulled back, dips below a recent low during the day (scaring sellers out), "
+    "then recovers to close near the day's high. On the chart this leaves a candle "
+    "with a long lower tail, a *hammer*. Example: low −4% in the morning, close +1%. "
+    "It suggests the selling is exhausted.",
+    "- **What it is used for:** it is an optional extra scan in `/swing` when the VCP "
+    "list is thin. It finds buy-the-dip entries near the close, with the stop just "
+    "below the hammer's low. It only produces candidates: first check that the dip was "
+    "not caused by bad news that breaks the story, and that the risk to the low is "
+    "acceptable.",
+    "- **How to read it:** each stock gets a score (0–100) and a **State**.",
+    "  - `ACTIONABLE_CLOSE_BUY` (82+): a clean hammer; candidate to buy near today's "
+    "close after the chart and news check.",
+    "  - `MANUAL_REVIEW` (70–81): decent; look at the chart yourself, or wait for a "
+    "move above the hammer's high the next day.",
+    "  - `MANUAL_REVIEW_ONLY` (70+ while the **Market gate** is `restrictive`): good "
+    "enough in a normal market, but the market check says be careful; study only.",
+    "  - `WATCH_TOMORROW` (55–69): not good enough yet; see whether the next day follows through.",
+    "  - `REJECTED`: fails a hard rule (dip too deep or too shallow, too little "
+    "volume, no real hammer, stop too far).",
+    "  - **Market gate** is the market regime passed in: `allowed`, `neutral` or "
+    "`restrictive`. **Near-close quote override** `True` means today's not-yet-closed "
+    "price was used to judge the candle.",
+    "",
+]
+
+
 def score_to_state(score: int, market_gate: str, hard_rejected: bool) -> str:
     if hard_rejected:
         return "REJECTED"
@@ -1286,6 +1317,7 @@ def generate_markdown_report(
         f"Input mode: `{metadata['input_mode']}`",
         f"Near-close quote override: `{metadata.get('use_quote_latest')}`",
         "",
+        *ABOUT_SECTION,
         "## Summary",
         "",
         f"- Symbols processed: {metadata['symbols_processed']}",
