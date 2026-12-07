@@ -947,6 +947,139 @@ def test_terminal_thesis_missing_pnl_sets_partial_quality(tmp_path: Path):
     assert any("missing pnl_dollars" in warning for warning in result["warnings"])
 
 
+def _history_event(status: str, at: str) -> dict:
+    return {"status": status, "at": at, "reason": "manual"}
+
+
+@pytest.mark.parametrize(
+    "pre_statuses",
+    [["IDEA"], ["IDEA", "ENTRY_READY"]],
+    ids=["idea", "entry_ready"],
+)
+def test_never_opened_invalidated_thesis_is_ignored(tmp_path: Path, pre_statuses: list[str]):
+    state_dir = tmp_path / "theses"
+    history = [
+        _history_event(status, f"2026-07-01T{9 + i:02d}:30:00-04:00")
+        for i, status in enumerate(pre_statuses)
+    ]
+    history.append(_history_event("INVALIDATED", "2026-07-01T15:00:00-04:00"))
+    write_thesis(
+        state_dir,
+        "th_never_gm_20260701_0001",
+        ticker="NEVER",
+        status="INVALIDATED",
+        history=history,
+    )
+
+    result = evaluate_state(state_dir, as_of="2026-07-02T10:00:00-04:00")
+
+    assert result["recommendation"] == "TRADING_ALLOWED"
+    assert result["data_quality"] == "OK"
+    assert result["warnings"] == []
+    assert result["metrics"]["consecutive_losses"] == 0
+    assert result["metrics"]["theses_scanned"] == 1
+
+
+def test_invalidated_thesis_that_was_active_without_pnl_still_partial(tmp_path: Path):
+    state_dir = tmp_path / "theses"
+    write_thesis(
+        state_dir,
+        "th_wasactive_gm_20260701_0001",
+        ticker="WASACT",
+        status="INVALIDATED",
+        history=[
+            _history_event("IDEA", "2026-07-01T09:00:00-04:00"),
+            _history_event("ENTRY_READY", "2026-07-01T09:15:00-04:00"),
+            _history_event("ACTIVE", "2026-07-01T09:30:00-04:00"),
+            _history_event("INVALIDATED", "2026-07-01T15:00:00-04:00"),
+        ],
+    )
+
+    result = evaluate_state(state_dir, as_of="2026-07-02T10:00:00-04:00")
+
+    assert result["recommendation"] == "HALTED"
+    assert result["data_quality"] == "PARTIAL"
+    assert any("missing pnl_dollars" in warning for warning in result["warnings"])
+
+
+def test_invalidated_thesis_with_entry_actuals_but_no_pnl_still_partial(tmp_path: Path):
+    state_dir = tmp_path / "theses"
+    path = write_thesis(
+        state_dir,
+        "th_entryact_gm_20260701_0001",
+        ticker="ENTACT",
+        status="INVALIDATED",
+        history=[
+            _history_event("IDEA", "2026-07-01T09:00:00-04:00"),
+            _history_event("INVALIDATED", "2026-07-01T15:00:00-04:00"),
+        ],
+    )
+    thesis = yaml.safe_load(path.read_text(encoding="utf-8"))
+    thesis["entry"] = {"actual_price": 100.0, "actual_date": "2026-07-01"}
+    path.write_text(yaml.safe_dump(thesis, sort_keys=False), encoding="utf-8")
+
+    result = evaluate_state(state_dir, as_of="2026-07-02T10:00:00-04:00")
+
+    assert result["recommendation"] == "HALTED"
+    assert result["data_quality"] == "PARTIAL"
+    assert any("missing pnl_dollars" in warning for warning in result["warnings"])
+
+
+def test_never_opened_invalidated_thesis_does_not_break_losing_streak(tmp_path: Path):
+    state_dir = tmp_path / "theses"
+    write_thesis(
+        state_dir,
+        "th_loss1_gm_20260701_0001",
+        ticker="AAA",
+        pnl_dollars=-100.0,
+        exit_date="2026-07-01T10:00:00-04:00",
+    )
+    write_thesis(
+        state_dir,
+        "th_never_gm_20260701_0002",
+        ticker="NEVER",
+        status="INVALIDATED",
+        history=[
+            _history_event("IDEA", "2026-07-01T09:00:00-04:00"),
+            _history_event("INVALIDATED", "2026-07-01T12:00:00-04:00"),
+        ],
+    )
+    write_thesis(
+        state_dir,
+        "th_loss2_gm_20260701_0003",
+        ticker="BBB",
+        pnl_dollars=-150.0,
+        exit_date="2026-07-01T15:30:00-04:00",
+    )
+
+    result = evaluate_state(state_dir, as_of="2026-07-02T10:00:00-04:00")
+
+    assert result["recommendation"] == "COOLDOWN"
+    assert result["metrics"]["consecutive_losses"] == 2
+    assert result["metrics"]["theses_scanned"] == 3
+    assert not any("th_never_gm_20260701_0002" in warning for warning in result["warnings"])
+
+
+def test_producer_terminate_idea_as_invalidated_is_ignored(tmp_path: Path):
+    state_dir = tmp_path / "theses"
+    thesis_store, thesis_id = register_producer_thesis(state_dir, ticker="PRODNEVER")
+
+    thesis_store.terminate(
+        state_dir,
+        thesis_id,
+        "INVALIDATED",
+        "stale idea, superseded",
+        event_date="2026-07-01T15:00:00-04:00",
+    )
+
+    result = evaluate_state(state_dir, as_of="2026-07-02T10:00:00-04:00")
+
+    assert result["recommendation"] == "TRADING_ALLOWED"
+    assert result["data_quality"] == "OK"
+    assert result["warnings"] == []
+    assert result["metrics"]["theses_scanned"] == 1
+
+
 def test_producer_legacy_close_outcome_falls_back_to_drawdown_metrics(tmp_path: Path):
     state_dir = tmp_path / "theses"
     thesis_store, thesis_id = register_producer_thesis(state_dir, ticker="LEGACY")

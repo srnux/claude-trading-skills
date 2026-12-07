@@ -454,6 +454,33 @@ def _terminal_event_datetime(thesis: dict) -> datetime | None:
     return None
 
 
+def _never_opened(thesis: dict) -> bool:
+    """Return whether an INVALIDATED thesis never held a position.
+
+    Such a thesis (e.g. IDEA -> INVALIDATED) realized nothing, so a missing
+    ``outcome.pnl_dollars`` is empty rather than incomplete. Any sign that a
+    position existed -- an ACTIVE/PARTIALLY_CLOSED history entry, entry
+    actuals, or a realized-P&L ledger event -- keeps the fail-closed path.
+    """
+    if thesis.get("status") != "INVALIDATED":
+        return False
+    history = thesis.get("status_history")
+    if not isinstance(history, list):
+        return False
+    for event in history:
+        if not isinstance(event, dict):
+            return False
+        if event.get("status") in {"ACTIVE", "PARTIALLY_CLOSED"}:
+            return False
+        if "realized_pnl" in event or _is_ledger_event_missing_pnl(event):
+            return False
+    entry = thesis.get("entry")
+    if entry is not None:
+        if not isinstance(entry, dict) or entry.get("actual_price") is not None:
+            return False
+    return True
+
+
 def collect_terminal_results(theses: Iterable[dict]) -> tuple[list[TerminalResult], list[str]]:
     results: list[TerminalResult] = []
     warnings: list[str] = []
@@ -462,6 +489,8 @@ def collect_terminal_results(theses: Iterable[dict]) -> tuple[list[TerminalResul
             continue
         outcome = thesis.get("outcome", {})
         if not isinstance(outcome, dict) or outcome.get("pnl_dollars") is None:
+            if isinstance(outcome, (dict, type(None))) and _never_opened(thesis):
+                continue
             warnings.append(
                 f"Skipped terminal thesis with missing pnl_dollars: {thesis.get('thesis_id')}"
             )
