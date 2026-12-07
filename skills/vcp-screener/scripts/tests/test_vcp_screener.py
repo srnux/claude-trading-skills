@@ -3488,3 +3488,23 @@ class TestEarlyPostBreakoutCap:
             breakout_volume=False,
         )
         assert result["state"] == "Early-post-breakout"
+
+
+def test_markdown_starts_with_plain_language_about_section(tmp_path):
+    md_file = tmp_path / "vcp.md"
+    metadata = {
+        "generated_at": "2026-01-01",
+        "universe_description": "Test",
+        "funnel": {},
+        "api_stats": {},
+    }
+    generate_markdown_report([], metadata, str(md_file))
+    text = md_file.read_text(encoding="utf-8")
+
+    about = text.index("## About this report")
+    assert text.index("# VCP Screener Report") < about < text.index("## Screening Funnel")
+    section = text[about : text.index("## Screening Funnel")]
+    for term in ("What it is", "What it is used for", "How to read it"):
+        assert term in section
+    for word in ("Pivot", "Good VCP", "Weak VCP", "Pre-breakout", "Overextended", "Damaged"):
+        assert word in section

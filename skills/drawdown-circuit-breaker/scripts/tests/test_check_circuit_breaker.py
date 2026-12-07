@@ -1764,3 +1764,16 @@ def test_overflowing_derived_threshold_fails_without_report(tmp_path: Path):
 
     assert exit_code == 1
     assert not output_dir.exists()
+
+
+def test_markdown_starts_with_plain_language_about_section(tmp_path: Path):
+    markdown = generate_markdown_report(evaluate_state(tmp_path / "missing"))
+
+    about = markdown.index("## About this report")
+    assert markdown.index("# Drawdown Circuit Breaker Decision") < about
+    assert about < markdown.index("## Metrics")
+    section = markdown[about : markdown.index("## Metrics")]
+    for term in ("What it is", "What it is used for", "How to read it"):
+        assert term in section
+    for verdict in ("TRADING_ALLOWED", "COOLDOWN", "HALTED"):
+        assert verdict in section

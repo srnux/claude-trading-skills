@@ -654,6 +654,33 @@ def market_gate_score(market_gate: str) -> int:
     return 0
 
 
+# Plain-language explanation printed at the top of every Markdown report.
+ABOUT_SECTION = [
+    "## About this report",
+    "",
+    "- **What it is:** a scan for Pradeep Bonde's (Stockbee) *Momentum Burst*: a stock "
+    "that has been quiet in a narrow range and then jumps on one day, for example "
+    "+4% or more (or about $0.90 or more) on higher volume than the day before. Such "
+    "bursts often keep running for 3–5 days.",
+    "- **What it is used for:** it is an optional extra scan in `/swing` when the VCP "
+    "list is thin. It is short-term (days, not weeks) and only produces candidates: "
+    "every name still needs the chart check, a news check and a stop you can accept.",
+    "- **How to read it:** each stock gets a score (0–100) and a **State**.",
+    "  - `ACTIONABLE_DAY1` (80+): a strong burst on day 1; send to the chart check, then sizing.",
+    "  - `MANUAL_REVIEW` (70–79): decent; look at the chart yourself, smaller size at most.",
+    "  - `MANUAL_REVIEW_ONLY` (70+ while the **Market gate** is `restrictive`): good "
+    "enough in a normal market, but the market check says be careful, so study it "
+    "rather than trade it.",
+    "  - `WATCH_ONLY` (55–69): not good enough yet; keep on the watchlist and wait.",
+    "  - `REJECTED`: fails a hard rule (too cheap, too little volume, no real burst, "
+    "stop too far).",
+    "  - **Market gate** is the market regime passed in: `allowed`, `neutral` or "
+    "`restrictive`. **Trigger** says which kind of burst it was (4% breakout, dollar "
+    "breakout or range expansion = a day's range much wider than usual).",
+    "",
+]
+
+
 def score_to_rating(score: int) -> str:
     if score >= 90:
         return "A"
@@ -988,6 +1015,7 @@ def generate_markdown_report(
         f"Market gate: `{metadata['market_gate']}`",
         f"Input mode: `{metadata['input_mode']}`",
         "",
+        *ABOUT_SECTION,
         "## Summary",
         "",
         f"- Symbols processed: {metadata['symbols_processed']}",

@@ -821,3 +821,31 @@ def test_main_fmp_symbols_mode_records_api_stats(tmp_path, monkeypatch):
     assert payload["metadata"]["input_mode"] == "symbols"
     assert payload["metadata"]["api_stats"]["api_calls_made"] == 1
     assert payload["candidates"][0]["symbol"] == "APP"
+
+
+def test_markdown_starts_with_plain_language_about_section(tmp_path):
+    out = tmp_path / "r.md"
+    metadata = {
+        "generated_at": "2026-06-26 00:00:00",
+        "input_mode": "symbols",
+        "symbols_processed": 0,
+        "market_gate": "neutral",
+        "use_quote_latest": False,
+    }
+    mod.generate_markdown_report([], metadata, str(out), top=5, include_rejected=False)
+    text = out.read_text(encoding="utf-8")
+
+    about = text.index("## About this report")
+    assert text.index("# Stockbee Exhaustion Hammer Report") < about < text.index("## Summary")
+    section = text[about : text.index("## Summary")]
+    for term in ("What it is", "What it is used for", "How to read it"):
+        assert term in section
+    for state in (
+        "ACTIONABLE_CLOSE_BUY",
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW_ONLY",
+        "WATCH_TOMORROW",
+        "REJECTED",
+        "Market gate",
+    ):
+        assert state in section

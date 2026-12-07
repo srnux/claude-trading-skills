@@ -12,6 +12,37 @@ Outputs:
 import json
 from typing import Optional
 
+# Plain-language explanation printed at the top of every Markdown report.
+ABOUT_SECTION = [
+    "## About this report",
+    "",
+    "- **What it is:** a scan for Mark Minervini's *Volatility Contraction Pattern* (VCP). "
+    "A VCP is a stock in an uptrend that pauses and moves sideways, with each dip "
+    "smaller and calmer than the one before (for example −15%, then −8%, then −4%). "
+    "The quieter swings show sellers running out. The **Pivot** is the top of that "
+    "sideways range: a close above it on strong volume is the buy signal (the breakout).",
+    "- **What it is used for:** it is step 2 of `/swing` and finds breakout candidates. "
+    "It is a shortlist, not a buy list: every name still needs the weekly-chart check, "
+    "a news check, sizing and the discipline gate.",
+    "- **How to read it:**",
+    "  - **Screening Funnel:** how many stocks survived each filter. *Trend Template* "
+    "means the stock is in a healthy uptrend (above rising 50/150/200-day averages, near "
+    "its 52-week high).",
+    "  - **Quality (0–100)** rates the pattern: Textbook VCP (90+) and Strong VCP (80+) "
+    "are rare and best; Good VCP (70+) is tradable with volume confirmation; Developing "
+    "VCP (60+) is watchlist only; Weak VCP and No VCP are not setups yet. ★ means the "
+    "rating was lowered because of the stock's current state.",
+    "  - **State** says where the price is now: Pre-breakout = just below the Pivot, "
+    "the place to plan an entry; Breakout = crossing it today; Early-post-breakout = "
+    "just broke out, entry still close; Overextended = ran too far, buying now means "
+    "a wide stop; Damaged = the pattern broke down.",
+    "  - **Pivot Dist:** how far the price is from the Pivot. Example: −0.6% means 0.6% "
+    "below it; +15% means far above and too late.",
+    "  - **Section A (Pre-Breakout Watchlist)** holds the names closest to a buy "
+    "signal. If it is empty, nothing is ready today.",
+    "",
+]
+
 
 def generate_json_report(
     results: list[dict], metadata: dict, output_file: str, all_results: Optional[list[dict]] = None
@@ -62,6 +93,7 @@ def generate_markdown_report(
     lines.append(f"**Generated:** {metadata.get('generated_at', 'N/A')}")
     lines.append(f"**Universe:** {metadata.get('universe_description', 'S&P 500')}")
     lines.append("")
+    lines.extend(ABOUT_SECTION)
     lines.append("---")
     lines.append("")
 

@@ -1088,3 +1088,24 @@ def test_main_fmp_universe_mode_label(monkeypatch, tmp_path):
     _run_main(monkeypatch, ["--fmp-universe", "--output-dir", str(tmp_path)])
     payload = json.loads(next(tmp_path.glob("*.json")).read_text(encoding="utf-8"))
     assert payload["metadata"]["input_mode"] == "fmp_universe"
+
+
+def test_markdown_starts_with_plain_language_about_section(tmp_path):
+    out = tmp_path / "r.md"
+    smb.generate_markdown_report([], _meta(), str(out), top=5, include_rejected=False)
+    text = out.read_text(encoding="utf-8")
+
+    about = text.index("## About this report")
+    assert text.index("# Stockbee Momentum Burst Report") < about < text.index("## Summary")
+    section = text[about : text.index("## Summary")]
+    for term in ("What it is", "What it is used for", "How to read it"):
+        assert term in section
+    for state in (
+        "ACTIONABLE_DAY1",
+        "MANUAL_REVIEW",
+        "MANUAL_REVIEW_ONLY",
+        "WATCH_ONLY",
+        "REJECTED",
+        "Market gate",
+    ):
+        assert state in section
