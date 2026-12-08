@@ -124,6 +124,13 @@ def find_data_sets(data_dir: Path) -> list[DataSet]:
     return sorted(sets, key=lambda s: s.window_end)
 
 
+def pick_pair(data_sets: list[DataSet], until: date | None = None) -> list[DataSet]:
+    """The two newest data sets whose window ends on or before ``until``
+    (all of them when None); empty when fewer than two qualify."""
+    eligible = [d for d in data_sets if until is None or d.window_end <= until]
+    return eligible[-2:] if len(eligible) >= 2 else []
+
+
 # ---------------------------------------------------------------------------
 # Filings
 # ---------------------------------------------------------------------------
@@ -809,15 +816,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--state-dir", type=Path, default=Path("state/sec-13f"))
     parser.add_argument("--top-cusips", type=int, default=1500)
     parser.add_argument("--force", action="store_true", help="rebuild even if a report exists")
+    parser.add_argument(
+        "--until",
+        type=date.fromisoformat,
+        default=None,
+        help="compare the two newest ZIPs whose window ends on or before this date "
+        "(YYYY-MM-DD), e.g. to rebuild an older quarter pair",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    data_sets = find_data_sets(args.data_dir)
+    data_sets = pick_pair(find_data_sets(args.data_dir), args.until)
     if len(data_sets) < 2:
         print(
-            f"ERROR: need two SEC 13F ZIPs in {args.data_dir} (found {len(data_sets)}). "
+            f"ERROR: need two SEC 13F ZIPs in {args.data_dir}"
+            + (f" ending on or before {args.until}" if args.until else "")
+            + ". "
             "Download them from https://www.sec.gov/data-research/sec-markets-data/"
             "form-13f-data-sets",
             file=sys.stderr,

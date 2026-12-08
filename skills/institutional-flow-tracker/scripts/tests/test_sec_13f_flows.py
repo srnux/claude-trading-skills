@@ -410,3 +410,29 @@ def test_main_without_zips_fails_with_download_hint(tmp_path, capsys):
 
 def test_dataset_is_hashable():
     assert DataSet(Path("x"), Q1, Q2) == DataSet(Path("x"), Q1, Q2)
+
+
+def test_pick_pair_until_selects_earlier_windows(tmp_path):
+    from sec_13f_flows import pick_pair
+
+    for name in (
+        "01sep2025-30nov2025_form13f.zip",
+        "01dec2025-28feb2026_form13f.zip",
+        "01mar2026-31may2026_form13f.zip",
+        "01jun2026-31aug2026_form13f.zip",
+    ):
+        (tmp_path / name).write_bytes(b"")
+    sets = find_data_sets(tmp_path)
+
+    assert [s.path.name[:9] for s in pick_pair(sets)] == ["01mar2026", "01jun2026"]
+    until = pick_pair(sets, until=date(2026, 2, 28))
+    assert [s.path.name[:9] for s in until] == ["01sep2025", "01dec2025"]
+    assert pick_pair(sets, until=date(2025, 12, 1)) == []
+
+
+def test_main_until_reports_older_pair(data_dir, tmp_path, capsys):
+    out = tmp_path / "reports"
+    assert (
+        main(["--data-dir", str(data_dir), "--output-dir", str(out), "--until", "2026-05-31"]) == 1
+    )
+    assert "two SEC 13F ZIPs" in capsys.readouterr().err
