@@ -60,6 +60,28 @@ FMP transport (rate limiting, single 429 retry, apikey header auth so the key ne
 - Q3 (Jul-Sep): Filed by mid-November
 - Q4 (Oct-Dec): Filed by mid-February
 
+### Alternative without FMP: SEC 13F data sets (market-wide flows)
+
+FMP plans without the institutional-ownership endpoints return 402. For the market-wide
+"big-investor flows" input of `/regime` (exposure-coach `--institutional`), use the official
+SEC Form 13F data sets instead. No API key; the user downloads the quarterly ZIPs by hand.
+
+1. Download the two newest ZIPs from https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets
+   and save them unchanged in `data/sec-13f/` (see `data/sec-13f/README.md`). Never download
+   them automatically: the SEC requires a contact email in automated requests.
+2. Run:
+   ```bash
+   python3 skills/institutional-flow-tracker/scripts/sec_13f_flows.py --output-dir reports/
+   ```
+   It compares the S&P 500 holdings of the same managers at the two quarter ends (original
+   13F-HR filings, shares only, stock splits corrected), maps CUSIPs to tickers via OpenFIGI
+   (free, no key, cached in `state/sec-13f/`), and writes
+   `reports/institutional_13f_flows_<YYYY>Q<n>.json` + `.md` with `flow_direction`,
+   `net_flow_pct` and `sector_flows`. The first run on a new ZIP pair takes a few minutes;
+   later runs reuse the report (`--force` rebuilds).
+3. The data is slow: holdings are filed up to 45 days after each quarter end, so the report
+   describes what big investors did months ago. Say so when presenting it.
+
 ## Analysis Workflow
 
 ### Step 1: Identify Stocks with Significant Institutional Changes

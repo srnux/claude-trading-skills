@@ -264,7 +264,7 @@ FMP / FINVIZ / Alpaca の有料サブスクをまだ持っていない場合は�
 | スキル | サマリ | 依存 | 運用ロール | ステータス |
 |---|---|---|---|---|
 | **Earnings Trade Analyzer** (`earnings-trade-analyzer`) | Analyze recent post-earnings stocks using a 5-factor scoring system (Gap Size, Pre-Earnings Trend, Volume Trend, MA200 Position, MA50 Position). | `fmp` **required**, `tauric` optional | workflow_step | production |
-| **Institutional Flow Tracker** (`institutional-flow-tracker`) | Use this skill to track institutional investor ownership changes and portfolio flows using 13F filings data. | `fmp` **required**, `tauric` optional | standalone | production |
+| **Institutional Flow Tracker** (`institutional-flow-tracker`) | Use this skill to track institutional investor ownership changes and portfolio flows using 13F filings data. | `fmp` **required**, `tauric` optional, `sec_13f_datasets` optional, `openfigi` optional | standalone | production |
 | **Intraday Alerts** (`intraday-alerts`) | Price, stop, target, flat-by-close and opening-bell alerts for an open day trade, on the shared NYSE calendar and free delayed quotes. | `yahoo_chart` **required**, `stooq_csv` optional, `exit_plan_json` _recommended_ | standalone | beta |
 | **Intraday Entry Timer** (`intraday-entry-timer`) | Watch a day-trading setup bar by bar and call the entry on the first closed bar above the opening-range high or a level. | `yahoo_chart` **required**, `scanner_report_json` optional | standalone | beta |
 | **Intraday Exit Planner** (`intraday-exit-planner`) | Set the stop, the target and the flat-by time of a long day trade before the entry, with refusals for plans that make no sense. | `entry_signal_json` _recommended_, `yahoo_chart` optional | standalone | beta |

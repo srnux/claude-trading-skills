@@ -58,6 +58,23 @@ Use this skill when:
 - **FMP API Key:** Set `FMP_API_KEY` environment variable or pass `--api-key` to scripts
 - **Python 3.8+:** Required for running analysis scripts
 - **Dependencies:** `pip install requests` (scripts handle missing dependencies gracefully)
+- **Without FMP institutional access:** use the SEC 13F data sets instead (below)
+
+### Market-wide flows from the SEC 13F data sets (no API key)
+
+FMP plans without the institutional-ownership endpoints return 402. For the market-wide
+"big-investor flows" input of `/regime`, download the two newest quarterly ZIPs from the
+[SEC Form 13F data sets page](https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets)
+into `data/sec-13f/` (unchanged, not unzipped), then run:
+
+```bash
+python3 skills/institutional-flow-tracker/scripts/sec_13f_flows.py --output-dir reports/
+```
+
+It compares the S&P 500 holdings of the same managers at the two quarter ends and writes
+`reports/institutional_13f_flows_<YYYY>Q<n>.json` + `.md` (`flow_direction`, `net_flow_pct`,
+`sector_flows`). Holdings are filed up to 45 days after each quarter end, so the report
+describes what big investors did months ago.
 
 ---
 

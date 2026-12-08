@@ -628,6 +628,16 @@
           "id": "tauric",
           "requirement": "optional",
           "type": "market_data"
+        },
+        {
+          "id": "sec_13f_datasets",
+          "requirement": "optional",
+          "type": "local_file"
+        },
+        {
+          "id": "openfigi",
+          "requirement": "optional",
+          "type": "market_data"
         }
       ],
       "operational_role": {

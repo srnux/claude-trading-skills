@@ -960,6 +960,14 @@ skills:
     type: market_data
     requirement: optional
     note: Optional Tauric market data via the vendored client (needs TAURIC_API_KEY); routing per MARKET_DATA_ROUTES
+  - id: sec_13f_datasets
+    type: local_file
+    requirement: optional
+    note: SEC Form 13F quarterly ZIPs downloaded by hand into data/sec-13f/; no key; sec_13f_flows.py market-wide flows for /regime
+  - id: openfigi
+    type: market_data
+    requirement: optional
+    note: Free OpenFIGI CUSIP-to-ticker mapping, no key; cached in state/sec-13f/
   inputs:
   - 13f_filings
   - fund_universe
