@@ -67,18 +67,23 @@ The 0-100 score is a heuristic risk score, not an estimated event probability. R
    Override: --breadth-200dma [VALUE] to use a manual value instead.
    Disable: --no-auto-breadth to skip auto-fetch entirely.
 
-2. [REQUIRED] S&P 500 Breadth (50DMA above %)
-   Valid range: 20-100
-   Primary search: "S&P 500 percent stocks above 50 day moving average"
-   Fallback: "market breadth 50dma site:barchart.com"
-   Record the data date
+2. S&P 500 Breadth (50DMA above %)
+   AUTO-FETCHED from the same TraderMonty CSV (column Breadth_50_Index_Raw)
+   Override: --breadth-50dma [VALUE] --breadth-50dma-date [YYYY-MM-DD]
+   Disable: --no-auto-breadth (turns off both breadth fetches)
+   Only search the web when the script prints "Auto-fetch 50DMA breadth: FAILED".
+   Barchart and similar sites block automated fetches; do not rely on them.
 
-3. [REQUIRED] CBOE Equity Put/Call Ratio
-   Valid range: 0.30-1.50
-   Primary search: "CBOE equity put call ratio today"
-   Fallback: "CBOE total put call ratio current"
-   Fallback: "put call ratio site:cboe.com"
-   Record the data date
+3. CBOE Equity Put/Call Ratio
+   AUTO-FETCHED from Cboe daily market statistics (no API key):
+   https://cdn.cboe.com/data/us/options/market_statistics/daily/YYYY-MM-DD_daily_options
+   The script tries the as-of date, then steps back up to 5 weekdays.
+   Valid range: 0.30-1.50 (values outside are rejected)
+   Override: --put-call [VALUE] --put-call-date [YYYY-MM-DD]
+   Disable: --no-auto-put-call
+   Only search the web when the script prints "Auto-fetch equity put/call ratio: FAILED".
+   The old Cboe CSV (equitypc.csv) stopped in 2019 and YCharts refuses automated
+   fetches; do not use them.
 
 4. [OPTIONAL] VIX Term Structure
    Values: steep_contango / contango / flat / backwardation
@@ -97,9 +102,9 @@ The 0-100 score is a heuristic risk score, not an estimated event probability. R
 
 ## 5. Workflow
 
-### Phase 1: Data Collection via WebSearch
+### Phase 1: Data Collection
 
-Before running the Python script, collect the following data using WebSearch.
+The script auto-fetches items 1-3 below. Collect only the optional items 4-5 using WebSearch before running it, and use WebSearch for items 2-3 only when the script reports that their auto-fetch FAILED.
 **Data Freshness Requirement:** All data must be from the most recent 3 business days. Stale data degrades analysis quality.
 
 ```
@@ -109,18 +114,23 @@ Before running the Python script, collect the following data using WebSearch.
    Override: --breadth-200dma [VALUE] to use a manual value instead.
    Disable: --no-auto-breadth to skip auto-fetch entirely.
 
-2. [REQUIRED] S&P 500 Breadth (50DMA above %)
-   Valid range: 20-100
-   Primary search: "S&P 500 percent stocks above 50 day moving average"
-   Fallback: "market breadth 50dma site:barchart.com"
-   Record the data date
+2. S&P 500 Breadth (50DMA above %)
+   AUTO-FETCHED from the same TraderMonty CSV (column Breadth_50_Index_Raw)
+   Override: --breadth-50dma [VALUE] --breadth-50dma-date [YYYY-MM-DD]
+   Disable: --no-auto-breadth (turns off both breadth fetches)
+   Only search the web when the script prints "Auto-fetch 50DMA breadth: FAILED".
+   Barchart and similar sites block automated fetches; do not rely on them.
 
-3. [REQUIRED] CBOE Equity Put/Call Ratio
-   Valid range: 0.30-1.50
-   Primary search: "CBOE equity put call ratio today"
-   Fallback: "CBOE total put call ratio current"
-   Fallback: "put call ratio site:cboe.com"
-   Record the data date
+3. CBOE Equity Put/Call Ratio
+   AUTO-FETCHED from Cboe daily market statistics (no API key):
+   https://cdn.cboe.com/data/us/options/market_statistics/daily/YYYY-MM-DD_daily_options
+   The script tries the as-of date, then steps back up to 5 weekdays.
+   Valid range: 0.30-1.50 (values outside are rejected)
+   Override: --put-call [VALUE] --put-call-date [YYYY-MM-DD]
+   Disable: --no-auto-put-call
+   Only search the web when the script prints "Auto-fetch equity put/call ratio: FAILED".
+   The old Cboe CSV (equitypc.csv) stopped in 2019 and YCharts refuses automated
+   fetches; do not use them.
 
 4. [OPTIONAL] VIX Term Structure
    Values: steep_contango / contango / flat / backwardation
@@ -148,9 +158,10 @@ python3 skills/market-top-detector/scripts/market_top_detector.py \
   --margin-debt-yoy [VALUE] --margin-debt-date [YYYY-MM-DD] \
   --output-dir reports/ \
   --context "Consumer Confidence=[VALUE]" "Gold Price=[VALUE]"
-# 200DMA breadth is auto-fetched from TraderMonty CSV.
-# Override with --breadth-200dma [VALUE] if needed.
-# Disable with --no-auto-breadth to skip auto-fetch.
+# 200DMA and 50DMA breadth are auto-fetched from TraderMonty CSV and the
+# equity put/call ratio from Cboe daily statistics. Pass --breadth-200dma,
+# --breadth-50dma or --put-call (with their --*-date) only to override.
+# Disable with --no-auto-breadth / --no-auto-put-call.
 ```
 
 The script will:

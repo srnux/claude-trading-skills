@@ -49,7 +49,7 @@ before making calibration claims. No measured calibration results are supplied.
 
 **Required:**
 - **FMP API Key:** Set `$FMP_API_KEY` environment variable or pass `--api-key`. Free tier sufficient (~33 API calls per execution).
-- **WebSearch Access:** Required to collect S&P 500 breadth (50DMA %) and CBOE Put/Call ratio data.
+- **Internet access:** 200DMA and 50DMA breadth (TraderMonty CSV) and the CBOE equity put/call ratio (Cboe daily statistics) are fetched automatically, no key needed. WebSearch is only a fallback when an auto-fetch fails, and for the optional VIX term structure and margin debt.
 
 **Optional:**
 - **Margin Debt Data:** Enhances sentiment scoring but typically 1-2 months lagged.
@@ -71,9 +71,9 @@ before making calibration claims. No measured calibration results are supplied.
 
 ## Execution Workflow
 
-### Phase 1: Data Collection via WebSearch
+### Phase 1: Data Collection
 
-Before running the Python script, collect the following data using WebSearch.
+The script auto-fetches items 1-3 below. Collect only the optional items 4-5 using WebSearch before running it, and use WebSearch for items 2-3 only when the script reports that their auto-fetch FAILED.
 **Data Freshness Requirement:** All data must be from the most recent 3 business days. Stale data degrades analysis quality.
 
 ```
@@ -83,20 +83,23 @@ Before running the Python script, collect the following data using WebSearch.
    Override: --breadth-200dma [VALUE] to use a manual value instead.
    Disable: --no-auto-breadth to skip auto-fetch entirely.
 
-2. [REQUIRED] S&P 500 Breadth (50DMA above %)
-   Valid range: 20-100
-   Primary search: "S&P 500 percent stocks above 50 day moving average"
-   Fallback: "market breadth 50dma site:barchart.com"
-   Direct fallback when search snippets are poor: fetch `https://www.barchart.com/stocks/quotes/$S5FI/overview` and extract the embedded `lastPrice` / `tradeTime` for “S&P 500 Stocks Above 50-Day Average”.
-   Record the data date
+2. S&P 500 Breadth (50DMA above %)
+   AUTO-FETCHED from the same TraderMonty CSV (column Breadth_50_Index_Raw)
+   Override: --breadth-50dma [VALUE] --breadth-50dma-date [YYYY-MM-DD]
+   Disable: --no-auto-breadth (turns off both breadth fetches)
+   Only search the web when the script prints "Auto-fetch 50DMA breadth: FAILED".
+   Barchart and similar sites block automated fetches; do not rely on them.
 
-3. [REQUIRED] CBOE Equity Put/Call Ratio
-   Valid range: 0.30-1.50
-   Primary search: "CBOE equity put call ratio today"
-   Fallback: "CBOE total put call ratio current"
-   Fallback: "put call ratio site:cboe.com"
-   Direct fallback when Cboe CSV endpoints are stale: fetch `https://ycharts.com/indicators/cboe_equity_put_call_ratio` and parse the “Last Value” / “Latest Period” table fields. Treat this as a secondary source and cite it in freshness notes.
-   Record the data date
+3. CBOE Equity Put/Call Ratio
+   AUTO-FETCHED from Cboe daily market statistics (no API key):
+   https://cdn.cboe.com/data/us/options/market_statistics/daily/YYYY-MM-DD_daily_options
+   The script tries the as-of date, then steps back up to 5 weekdays.
+   Valid range: 0.30-1.50 (values outside are rejected)
+   Override: --put-call [VALUE] --put-call-date [YYYY-MM-DD]
+   Disable: --no-auto-put-call
+   Only search the web when the script prints "Auto-fetch equity put/call ratio: FAILED".
+   The old Cboe CSV (equitypc.csv) stopped in 2019 and YCharts refuses automated
+   fetches; do not use them.
 
 4. [OPTIONAL] VIX Term Structure
    Values: steep_contango / contango / flat / backwardation
@@ -118,15 +121,14 @@ Run the script with collected data as CLI arguments:
 ```bash
 python3 skills/market-top-detector/scripts/market_top_detector.py \
   --api-key $FMP_API_KEY \
-  --breadth-50dma [VALUE] --breadth-50dma-date [YYYY-MM-DD] \
-  --put-call [VALUE] --put-call-date [YYYY-MM-DD] \
   --vix-term [steep_contango|contango|flat|backwardation] \
   --margin-debt-yoy [VALUE] --margin-debt-date [YYYY-MM-DD] \
   --output-dir reports/ \
   --context "Consumer Confidence=[VALUE]" "Gold Price=[VALUE]"
-# 200DMA breadth is auto-fetched from TraderMonty CSV.
-# Override with --breadth-200dma [VALUE] if needed.
-# Disable with --no-auto-breadth to skip auto-fetch.
+# 200DMA and 50DMA breadth are auto-fetched from TraderMonty CSV and the
+# equity put/call ratio from Cboe daily statistics. Pass --breadth-200dma,
+# --breadth-50dma or --put-call (with their --*-date) only to override.
+# Disable with --no-auto-breadth / --no-auto-put-call.
 ```
 
 The script will:
@@ -157,9 +159,9 @@ Present the generated Markdown report to the user, highlighting:
 | 1 | Distribution Day Count | **25%** | FMP API | Institutional selling in last 25 trading days |
 | 2 | Leading Stock Health | **20%** | FMP API | Growth ETF basket deterioration |
 | 3 | Defensive Sector Rotation | **15%** | FMP API | Defensive vs Growth relative performance |
-| 4 | Market Breadth Divergence | **15%** | Auto (CSV) + WebSearch | 200DMA (auto) / 50DMA (WebSearch) breadth vs index level |
+| 4 | Market Breadth Divergence | **15%** | Auto (CSV) | 200DMA / 50DMA breadth (TraderMonty CSV) vs index level |
 | 5 | Index Technical Condition | **15%** | FMP API | MA structure, failed rallies, lower highs |
-| 6 | Sentiment & Speculation | **10%** | FMP + WebSearch | VIX, Put/Call, term structure |
+| 6 | Sentiment & Speculation | **10%** | FMP + Cboe (auto) + WebSearch | VIX, Put/Call (auto), term structure, margin debt |
 
 ## Risk Zone Mapping
 
@@ -183,7 +185,8 @@ quote endpoints are not point-in-time sources.
 ## API Requirements
 
 **Required:** FMP API key (free tier sufficient: ~33 calls per execution)
-**Optional:** WebSearch data for breadth and sentiment (improves accuracy)
+**Auto-fetched, no key:** 200DMA/50DMA breadth (TraderMonty CSV), equity put/call ratio (Cboe daily statistics)
+**Optional:** WebSearch for VIX term structure and margin debt (improves accuracy)
 
 ## Output Files
 
