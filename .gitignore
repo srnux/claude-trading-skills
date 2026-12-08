@@ -60,3 +60,6 @@ htmlcov/
 # .secrets.baseline is tracked — needed by detect-secrets pre-commit hook
 .claude/settings.local.json
 evals-data/
+
+# SEC Form 13F quarterly data sets (manual download, ~100 MB each; see data/sec-13f/README.md)
+data/sec-13f/*.zip

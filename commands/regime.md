@@ -15,6 +15,11 @@ Steps (in order, invoke each skill via the Skill tool):
 
 If `$ARGUMENTS` contains `--full`, also run `macro-regime-detector` before step 4.
 
+SEC 13F data check (big-investor flows; manual download, see `data/sec-13f/README.md`):
+- Find the newest 3-month window that has ended before today. Windows end on the last day of February, May, August and November; the file is named `01<mon><yyyy>-<dd><mon><yyyy>_form13f.zip`, e.g. `01sep2026-30nov2026_form13f.zip`.
+- If that ZIP is already in `data/sec-13f/`, say nothing.
+- Otherwise fetch https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets and look for that file. If it is listed, ask the user to download it (give the direct link) and save it unchanged in `data/sec-13f/`, keeping the two newest ZIPs. If it is not listed yet, say nothing.
+
 Save reports to `reports/`. End with a short summary:
 - Exposure decision: **allow / restrict / cash-priority** (posture, not a buy/sell signal)
 - The 2–3 numbers that drove it
