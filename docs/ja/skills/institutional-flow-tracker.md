@@ -58,6 +58,22 @@ permalink: /ja/skills/institutional-flow-tracker/
 - **FMP APIキー:** 環境変数 `FMP_API_KEY` を設定するか、スクリプトに `--api-key` を渡す
 - **Python 3.8+:** 分析スクリプトの実行に必要
 - **依存関係:** `pip install requests`（スクリプトは依存関係不足を適切に処理）
+- **FMP の機関投資家データが使えない場合:** 下記の SEC 13F データセットを使う
+
+### SEC 13F データセットによる市場全体のフロー（APIキー不要）
+
+機関投資家保有エンドポイントを含まない FMP プランでは 402 が返る。`/regime` の「大口投資家フロー」入力には、
+[SEC Form 13F データセットのページ](https://www.sec.gov/data-research/sec-markets-data/form-13f-data-sets)
+から最新の四半期 ZIP を2つ手動でダウンロードし、`data/sec-13f/` に（名前を変えず、解凍せずに）保存してから実行する:
+
+```bash
+python3 skills/institutional-flow-tracker/scripts/sec_13f_flows.py --output-dir reports/
+```
+
+同じ運用会社の2つの四半期末時点の S&P 500 保有を比較し、
+`reports/institutional_13f_flows_<YYYY>Q<n>.json` と `.md`（`flow_direction`、`net_flow_pct`、
+`sector_flows`）を出力する。保有報告は各四半期末から最大45日後に提出されるため、
+数か月前の大口投資家の動きを示す。
 
 ---
 
