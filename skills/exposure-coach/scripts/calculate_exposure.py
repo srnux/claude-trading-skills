@@ -8,6 +8,7 @@ exposure ceiling, bias direction, and action recommendation.
 
 import argparse
 import json
+import statistics
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -274,6 +275,81 @@ def extract_theme_score(data: Optional[dict]) -> Optional[int]:
         mapping = {"strong": 85, "stable": 65, "rotating": 40, "collapsing": 20}
         return mapping.get(strength, 50)
     return None
+
+
+# sector-analyst sector names -> the vocabulary determine_bias() uses
+SECTOR_ANALYST_LEADERSHIP = {
+    "technology": "technology",
+    "communication services": "communications",
+    "consumer cyclical": "consumer discretionary",
+    "consumer defensive": "staples",
+    "healthcare": "healthcare",
+    "financial": "financials",
+    "basic materials": "materials",
+    "energy": "energy",
+    "industrials": "industrials",
+    "utilities": "utilities",
+    "real estate": "real estate",
+}
+
+
+def normalize_sector_input(data: Optional[dict]) -> Optional[dict]:
+    """Translate the sector-analyst ``--json`` report into the coach's sector fields.
+
+    sector-analyst writes ``groups.score`` (0-100, cyclical vs defensive; higher
+    = risk-on) and a ``ranking`` of sectors by uptrend ratio. They become
+    ``sector_score``, ``leadership`` (top-ranked sector) and ``dispersion``
+    (population standard deviation of the sector uptrend ratios). A report that
+    already carries the coach's fields passes through unchanged.
+    """
+    if not isinstance(data, dict) or "sector_score" in data or "leadership" in data:
+        return data
+    groups = data.get("groups")
+    if not isinstance(groups, dict) or groups.get("score") is None:
+        return data
+
+    normalized = dict(data)
+    normalized["sector_score"] = int(round(float(groups["score"])))
+
+    ranking = [r for r in data.get("ranking") or [] if isinstance(r, dict)]
+    ranking.sort(key=lambda r: r.get("rank", 99))
+    if ranking:
+        top = str(ranking[0].get("sector", "")).strip().lower()
+        normalized["leadership"] = SECTOR_ANALYST_LEADERSHIP.get(top, top)
+    ratios = [float(r["ratio"]) for r in ranking if isinstance(r.get("ratio"), (int, float))]
+    if len(ratios) >= 2:
+        normalized["dispersion"] = round(statistics.pstdev(ratios), 4)
+    return normalized
+
+
+def normalize_theme_input(data: Optional[dict]) -> Optional[dict]:
+    """Translate the theme-detector report into a 0-100 ``theme_score``.
+
+    The score is the heat balance of bullish against bearish themes:
+    50 + 50 * (bullish heat - bearish heat) / (bullish heat + bearish heat).
+    100 = only bullish themes are hot, 0 = only bearish ones, 50 = balanced or
+    no heat. A report that already carries a coach field passes through.
+    """
+    if not isinstance(data, dict) or "theme_score" in data or "theme_strength" in data:
+        return data
+    themes = data.get("themes")
+    if not isinstance(themes, dict) or not isinstance(themes.get("all"), list):
+        return data
+
+    heat = {"bullish": 0.0, "bearish": 0.0}
+    for theme in themes["all"]:
+        if not isinstance(theme, dict):
+            continue
+        direction = str(theme.get("direction", "")).lower()
+        value = theme.get("heat")
+        if direction in heat and isinstance(value, (int, float)):
+            heat[direction] += float(value)
+
+    total = heat["bullish"] + heat["bearish"]
+    score = 50.0 if total <= 0 else 50 + 50 * (heat["bullish"] - heat["bearish"]) / total
+    normalized = dict(data)
+    normalized["theme_score"] = int(round(score))
+    return normalized
 
 
 def extract_sector_score(data: Optional[dict]) -> Optional[int]:
@@ -728,8 +804,8 @@ def main():
     regime_data = load_json_file(args.regime)
     top_risk_data = load_json_file(args.top_risk)
     ftd_data = load_json_file(args.ftd)
-    theme_data = load_json_file(args.theme)
-    sector_data = load_json_file(args.sector)
+    theme_data = normalize_theme_input(load_json_file(args.theme))
+    sector_data = normalize_sector_input(load_json_file(args.sector))
     institutional_data = load_json_file(args.institutional)
 
     lineage = None

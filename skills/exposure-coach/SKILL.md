@@ -38,8 +38,8 @@ Collect the most recent JSON outputs from integrated skills. Each file provides 
 | market-top-detector | `top_risk_*.json` | Distribution day count, top probability score |
 | ftd-detector | `ftd_*.json` | Follow-Through Day quality (market bottom confirmation) |
 | theme-detector | `theme_detector_*.json` or `theme_*.json` | Active investment themes and rotation |
-| sector-analyst | `sector_*.json` | Sector performance rankings |
-| institutional-flow-tracker | `institutional_*.json` | Net institutional buying/selling |
+| sector-analyst | `sector_rotation_*.json` (`analyze_sector_rotation.py --json`) | Sector performance rankings |
+| institutional-flow-tracker | `institutional_13f_flows_*.json` (`sec_13f_flows.py`) | Net institutional buying/selling (SEC 13F, quarterly) |
 
 ### Step 2: Run Exposure Scoring Engine
 
@@ -69,7 +69,10 @@ degradation by manually copying the report's regime label into the exposure deci
 
 **Verification pitfall:** After each run, inspect the generated JSON fields `inputs_provided` and `inputs_missing`. If a file you passed on the CLI still appears in `inputs_missing` (for example a theme-detector JSON that the exposure engine did not recognize), report the affected dimension as degraded and keep confidence capped; do not assume the supplied input was incorporated just because the CLI argument was present.
 
-**Theme-detector ingestion caveat:** The theme detector commonly emits `theme_detector_YYYY-MM-DD_HHMMSS.json` with a `themes` object. If that file is not recognized by `calculate_exposure.py` and `theme` remains in `inputs_missing`, do not fold theme strength into the exposure ceiling manually. Instead, keep the Exposure Coach confidence capped, state that the theme dimension was not incorporated, and summarize theme/sector findings separately in the broader trading brief.
+**Real report shapes (translated automatically):**
+- `sector-analyst` (`analyze_sector_rotation.py --json`): `groups.score` (0-100, cyclical vs defensive; higher = risk-on) becomes the sector score, the top-ranked sector becomes `leadership`, and the spread of sector uptrend ratios becomes `dispersion`.
+- `theme-detector` (`theme_detector_*.json` with a `themes.all` list): the theme score is the heat balance of bullish vs bearish themes, 50 + 50 x (bullish heat - bearish heat) / (bullish heat + bearish heat).
+- `institutional-flow-tracker` SEC 13F report (`institutional_13f_flows_<quarter>.json` from `sec_13f_flows.py`): `flow_direction` gives the score and `sector_flows` feeds the growth/value bias. The data is months old by nature (quarterly filings, 45-day delay); say so when it matters.
 
 ### Step 3: Interpret the Market Posture Summary
 

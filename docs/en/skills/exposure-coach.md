@@ -47,7 +47,7 @@ Exposure Coach synthesizes outputs from market-breadth-analyzer, uptrend-analyze
 ## 3. Prerequisites
 
 - Python 3.9+
-- FMP API key (set `FMP_API_KEY` environment variable) for institutional-flow-tracker data
+- SEC Form 13F ZIPs downloaded by hand into `data/sec-13f/` for institutional flows (no API key; see the Institutional Flow Tracker guide)
 - Input JSON files from upstream skills (see Workflow Step 1)
 - Standard library + `argparse`, `json`, `datetime`
 
@@ -83,9 +83,9 @@ Collect the most recent JSON outputs from integrated skills. Each file provides 
 | macro-regime-detector | `regime_*.json` | Current regime (Concentration, Broadening, etc.) |
 | market-top-detector | `top_risk_*.json` | Distribution day count, top probability score |
 | ftd-detector | `ftd_*.json` | Failure-to-deliver anomalies |
-| theme-detector | `theme_*.json` | Active investment themes and rotation |
-| sector-analyst | `sector_*.json` | Sector performance rankings |
-| institutional-flow-tracker | `institutional_*.json` | Net institutional buying/selling |
+| theme-detector | `theme_detector_*.json` | Active investment themes and rotation (heat balance of bullish vs bearish themes) |
+| sector-analyst | `sector_rotation_*.json` (`analyze_sector_rotation.py --json`) | Sector performance rankings (risk regime score, leader, dispersion) |
+| institutional-flow-tracker | `institutional_13f_flows_*.json` (`sec_13f_flows.py`) | Net institutional buying/selling from SEC 13F data sets (quarterly, months old) |
 
 ### Step 2: Run Exposure Scoring Engine
 
