@@ -289,7 +289,9 @@ def test_summarize_weights_by_value():
     [
         (2.0, "strong_buying"),
         (0.5, "buying"),
+        (0.32, "neutral"),  # Q4 2025 -> Q1 2026: within normal quarter-to-quarter noise
         (0.0, "neutral"),
+        (-0.32, "neutral"),
         (-0.5, "selling"),
         (-2.0, "strong_selling"),
     ],

@@ -84,9 +84,12 @@ SPLIT_TOLERANCE = 0.2
 # flow (e.g. an undetected corporate action); it is listed but not counted
 OUTLIER_FLOW_PCT = 50.0
 
-# Net flow thresholds (% of the earlier holding's value, same managers)
+# Net flow thresholds (% of the earlier holding's value, same managers).
+# Calibrated on three quarter pairs (2025Q3->Q4 +0.02%, ->2026Q1 +0.32%,
+# ->2026Q2 +1.62%): normal quarters sit near 0, so +/-0.5% is the first level
+# that stands out from quarter-to-quarter noise.
 STRONG_FLOW_PCT = 1.5
-FLOW_PCT = 0.3
+FLOW_PCT = 0.5
 
 csv.field_size_limit(10_000_000)
 
