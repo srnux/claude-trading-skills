@@ -36,7 +36,7 @@ from zoneinfo import ZoneInfo
 # Add parent directory to path for imports
 sys.path.insert(0, os.path.dirname(__file__))
 
-from breadth_csv_client import fetch_breadth_200dma
+from breadth_csv_client import fetch_breadth_snapshot
 from calculators.breadth_calculator import calculate_breadth_divergence
 from calculators.defensive_rotation_calculator import (
     DEFENSIVE_ETFS,
@@ -54,6 +54,7 @@ from calculators.leading_stock_calculator import (
 from calculators.sentiment_calculator import calculate_sentiment
 from fmp_client import FMPClient
 from historical_comparator import compare_to_historical
+from put_call_client import fetch_equity_put_call
 from report_generator import generate_json_report, generate_markdown_report
 from scenario_engine import generate_scenarios
 from scorer import calculate_composite_score, detect_follow_through_day
@@ -134,7 +135,12 @@ def parse_arguments(argv: Optional[list[str]] = None):
     parser.add_argument(
         "--no-auto-breadth",
         action="store_true",
-        help="Disable auto-fetch of 200DMA breadth from TraderMonty CSV",
+        help="Disable auto-fetch of 200DMA and 50DMA breadth from TraderMonty CSV",
+    )
+    parser.add_argument(
+        "--no-auto-put-call",
+        action="store_true",
+        help="Disable auto-fetch of the equity put/call ratio from Cboe daily statistics",
     )
 
     # Leading stock basket mode
@@ -157,6 +163,66 @@ def parse_arguments(argv: Optional[list[str]] = None):
     )
 
     return parser.parse_args(argv)
+
+
+def _describe_reading(label: str, reading: dict) -> str:
+    fresh_str = "fresh" if reading["is_fresh"] else f"STALE ({reading['days_old']}d old)"
+    return f"{label}: {reading['value']} ({reading['date']}, {fresh_str}, {reading['source']})"
+
+
+def resolve_auto_inputs(
+    args,
+    as_of_date: date,
+    *,
+    fetch_snapshot=fetch_breadth_snapshot,
+    fetch_put_call=fetch_equity_put_call,
+) -> dict:
+    """
+    Fill 200DMA breadth, 50DMA breadth and the put/call ratio when the CLI omits them.
+
+    A CLI value always wins. Otherwise 200DMA and 50DMA breadth come from one
+    TraderMonty CSV download and the put/call ratio from Cboe's daily statistics.
+    --no-auto-breadth / --no-auto-put-call disable the fetches.
+
+    Returns {"breadth_200dma"|"breadth_50dma"|"put_call": {"value", "source", "date"}},
+    with source "cli", "auto" or None (no value).
+    """
+    empty = {"value": None, "source": None, "date": None}
+
+    def from_cli(value, date_str):
+        if value is None:
+            return None
+        return {"value": value, "source": "cli", "date": date_str}
+
+    def from_auto(reading, label):
+        if reading is None:
+            print(f"  Auto-fetch {label}: FAILED (input left missing)")
+            return dict(empty)
+        print("  Auto-fetch " + _describe_reading(label, reading))
+        if not reading["is_fresh"]:
+            print(f"  WARNING: {label} data is {reading['days_old']} business days old")
+        return {"value": reading["value"], "source": "auto", "date": reading["date"]}
+
+    result = {
+        "breadth_200dma": from_cli(args.breadth_200dma, args.breadth_200dma_date),
+        "breadth_50dma": from_cli(args.breadth_50dma, args.breadth_50dma_date),
+        "put_call": from_cli(args.put_call, args.put_call_date),
+    }
+
+    breadth_needed = result["breadth_200dma"] is None or result["breadth_50dma"] is None
+    if breadth_needed and not args.no_auto_breadth:
+        snapshot = fetch_snapshot(as_of_date=as_of_date)
+        if result["breadth_200dma"] is None:
+            result["breadth_200dma"] = from_auto(snapshot.get("200dma"), "200DMA breadth")
+        if result["breadth_50dma"] is None:
+            result["breadth_50dma"] = from_auto(snapshot.get("50dma"), "50DMA breadth")
+
+    if result["put_call"] is None and not args.no_auto_put_call:
+        result["put_call"] = from_auto(
+            fetch_put_call(as_of_date=as_of_date), "equity put/call ratio"
+        )
+
+    return {key: value if value is not None else dict(empty) for key, value in result.items()}
 
 
 def compute_data_freshness(date_args: dict, as_of_date: Optional[date] = None) -> dict:
@@ -492,26 +558,13 @@ def main(argv: Optional[list[str]] = None):
     comp3 = calculate_defensive_rotation(sector_historical)
     print(f"Score: {comp3['score']} ({comp3['signal']})")
 
-    # Auto-fetch 200DMA breadth if not provided via CLI
-    effective_breadth_200dma = args.breadth_200dma
-    breadth_source = "cli"
-    breadth_auto_date = None
-
-    if effective_breadth_200dma is None and not args.no_auto_breadth:
-        print("  Fetching 200DMA breadth from TraderMonty CSV...", end=" ", flush=True)
-        auto_result = fetch_breadth_200dma(as_of_date=as_of_date)
-        if auto_result is not None:
-            effective_breadth_200dma = auto_result["value"]
-            breadth_source = "auto"
-            breadth_auto_date = auto_result["date"]
-            fresh_str = (
-                "fresh" if auto_result["is_fresh"] else f"STALE ({auto_result['days_old']}d old)"
-            )
-            print(f"OK ({effective_breadth_200dma}%, {auto_result['date']}, {fresh_str})")
-            if not auto_result["is_fresh"]:
-                print(f"  WARNING: Breadth data is {auto_result['days_old']} days old")
-        else:
-            print("FAILED (will use neutral default)")
+    # Auto-fill breadth (200DMA + 50DMA) and put/call when not provided via CLI
+    auto_inputs = resolve_auto_inputs(args, as_of_date)
+    effective_breadth_200dma = auto_inputs["breadth_200dma"]["value"]
+    breadth_source = auto_inputs["breadth_200dma"]["source"] or "cli"
+    breadth_auto_date = auto_inputs["breadth_200dma"]["date"] if breadth_source == "auto" else None
+    effective_breadth_50dma = auto_inputs["breadth_50dma"]["value"]
+    effective_put_call = auto_inputs["put_call"]["value"]
 
     # Component 4: Breadth Divergence (15%)
     print("  [4/6] Market Breadth Divergence...", end=" ", flush=True)
@@ -525,7 +578,7 @@ def main(argv: Optional[list[str]] = None):
 
     comp4 = calculate_breadth_divergence(
         breadth_200dma=effective_breadth_200dma,
-        breadth_50dma=args.breadth_50dma,
+        breadth_50dma=effective_breadth_50dma,
         index_distance_from_high_pct=index_dist,
     )
     comp4["breadth_source"] = breadth_source
@@ -544,7 +597,7 @@ def main(argv: Optional[list[str]] = None):
     print("  [6/6] Sentiment & Speculation...", end=" ", flush=True)
     comp6 = calculate_sentiment(
         vix_level=vix_level,
-        put_call_ratio=args.put_call,
+        put_call_ratio=effective_put_call,
         vix_term_structure=effective_vix_term,
         margin_debt_yoy_pct=args.margin_debt_yoy,
     )
@@ -557,8 +610,8 @@ def main(argv: Optional[list[str]] = None):
         "breadth_200dma_date": breadth_auto_date
         if breadth_source == "auto"
         else args.breadth_200dma_date,
-        "breadth_50dma_date": args.breadth_50dma_date,
-        "put_call_date": args.put_call_date,
+        "breadth_50dma_date": auto_inputs["breadth_50dma"]["date"],
+        "put_call_date": auto_inputs["put_call"]["date"],
         "margin_debt_date": args.margin_debt_date,
     }
     data_freshness = compute_data_freshness(freshness_args, as_of_date=as_of_date)
@@ -667,8 +720,12 @@ def main(argv: Optional[list[str]] = None):
                 "breadth_200dma": effective_breadth_200dma,
                 "breadth_200dma_source": breadth_source,
                 "breadth_200dma_auto_date": breadth_auto_date,
-                "breadth_50dma": args.breadth_50dma,
-                "put_call_ratio": args.put_call,
+                "breadth_50dma": effective_breadth_50dma,
+                "breadth_50dma_source": auto_inputs["breadth_50dma"]["source"],
+                "breadth_50dma_date": auto_inputs["breadth_50dma"]["date"],
+                "put_call_ratio": effective_put_call,
+                "put_call_source": auto_inputs["put_call"]["source"],
+                "put_call_date": auto_inputs["put_call"]["date"],
                 "vix_term_structure": args.vix_term,
                 "margin_debt_yoy_pct": args.margin_debt_yoy,
             },

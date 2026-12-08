@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """
-Breadth CSV Client - Fetch 200DMA breadth from TraderMonty's public CSV.
+Breadth CSV Client - Fetch 200DMA and 50DMA breadth from TraderMonty's public CSV.
 
-Lightweight client for auto-fetching S&P 500 breadth data (% above 200DMA)
-from the market-breadth-analysis GitHub Pages CSV. No API key required.
+Lightweight client for auto-fetching S&P 500 breadth data (% of stocks above
+their 200-day and 50-day moving averages) from the market-breadth-analysis
+GitHub Pages CSV. No API key required.
 
 Data source:
   https://tradermonty.github.io/market-breadth-analysis/market_breadth_data.csv
@@ -11,6 +12,7 @@ Data source:
 
 import csv
 import io
+import math
 from datetime import date, datetime
 from typing import Optional
 from zoneinfo import ZoneInfo
@@ -20,6 +22,29 @@ import requests
 DEFAULT_DETAIL_URL = "https://tradermonty.github.io/market-breadth-analysis/market_breadth_data.csv"
 
 TIMEOUT = 30
+
+
+def fetch_breadth_snapshot(
+    url: str = DEFAULT_DETAIL_URL,
+    *,
+    as_of_date: Optional[date] = None,
+) -> dict:
+    """
+    Fetch the latest 200DMA and 50DMA breadth values with one CSV download.
+
+    Returns:
+        {"200dma": reading | None, "50dma": reading | None}, where a reading is
+        a dict with keys: value (0-100%), date (str), is_fresh (bool),
+        days_old (int), source (str). Each level uses the latest row on or
+        before as_of_date that carries a value for that level.
+    """
+    rows = _fetch_detail_csv(url)
+    if as_of_date is not None:
+        rows = [row for row in rows if _row_on_or_before(row, as_of_date)]
+    return {
+        "200dma": _latest_reading(rows, "Breadth_Index_Raw", as_of_date),
+        "50dma": _latest_reading(rows, "Breadth_50_Index_Raw", as_of_date),
+    }
 
 
 def fetch_breadth_200dma(
@@ -35,26 +60,25 @@ def fetch_breadth_200dma(
         days_old (int), source (str).
         None if fetch fails or CSV is empty.
     """
-    rows = _fetch_detail_csv(url)
-    if as_of_date is not None:
-        rows = [row for row in rows if _row_on_or_before(row, as_of_date)]
-    if not rows:
-        return None
+    return fetch_breadth_snapshot(url, as_of_date=as_of_date)["200dma"]
 
-    latest = rows[-1]
-    raw_value = latest["Breadth_Index_Raw"]
-    value = round(raw_value * 100, 2)
-    date_str = latest["Date"]
 
-    freshness = _check_data_freshness(date_str, as_of_date=as_of_date)
-
-    return {
-        "value": value,
-        "date": date_str,
-        "is_fresh": freshness["is_fresh"],
-        "days_old": freshness["days_old"],
-        "source": "TraderMonty CSV",
-    }
+def _latest_reading(rows: list, key: str, as_of_date: Optional[date]) -> Optional[dict]:
+    """Build a reading from the latest row that has a value for ``key``."""
+    for row in reversed(rows):
+        raw_value = row.get(key)
+        if raw_value is None:
+            continue
+        date_str = row["Date"]
+        freshness = _check_data_freshness(date_str, as_of_date=as_of_date)
+        return {
+            "value": round(raw_value * 100, 2),
+            "date": date_str,
+            "is_fresh": freshness["is_fresh"],
+            "days_old": freshness["days_old"],
+            "source": "TraderMonty CSV",
+        }
+    return None
 
 
 def _fetch_detail_csv(url: str) -> list:
@@ -134,7 +158,25 @@ def _parse_detail_row(raw: dict) -> dict:
         "Is_Peak": _parse_bool(raw["Is_Peak"]),
         "Is_Trough": _parse_bool(raw["Is_Trough"]),
         "Is_Trough_8MA_Below_04": _parse_bool(raw["Is_Trough_8MA_Below_04"]),
+        # 50DMA breadth is optional: older rows and older CSV layouts lack it
+        "Breadth_50_Index_Raw": _parse_optional_float(raw.get("Breadth_50_Index_Raw")),
     }
+
+
+def _parse_optional_float(val: Optional[str]) -> Optional[float]:
+    """Parse a float, returning None for a missing, blank or NaN cell."""
+    if val is None:
+        return None
+    text = val.strip()
+    if not text:
+        return None
+    try:
+        number = float(text)
+    except ValueError:
+        return None
+    if math.isnan(number):
+        return None
+    return number
 
 
 def _parse_bool(val: str) -> bool:

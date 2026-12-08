@@ -116,3 +116,69 @@ class TestCheckDataFreshness:
         result = _check_data_freshness("not-a-date")
         assert result["is_fresh"] is False
         assert result["days_old"] is None
+
+
+# CSV with the 50DMA columns TraderMonty publishes alongside the 200DMA ones
+SAMPLE_CSV_WITH_50 = (
+    "Date,S&P500_Price,Breadth_Index_Raw,Breadth_Index_200MA,"
+    "Breadth_Index_8MA,Breadth_200MA_Trend,Bearish_Signal,"
+    "Is_Peak,Is_Trough,Is_Trough_8MA_Below_04,Breadth_50_Index_Raw\n"
+    "2026-12-04,720.00,0.5950,0.6080,0.6090,-1,False,False,False,False,0.6010\n"
+    "2026-12-07,721.14,0.6020,0.6086,0.6089,-1,False,False,False,False,0.6175298804780877\n"
+)
+
+
+class TestFetchBreadthSnapshot:
+    @patch("breadth_csv_client.requests.get")
+    def test_snapshot_returns_both_levels_from_one_download(self, mock_get):
+        from breadth_csv_client import fetch_breadth_snapshot
+
+        mock_get.return_value = _mock_response(SAMPLE_CSV_WITH_50)
+        snap = fetch_breadth_snapshot(as_of_date=date(2026, 12, 8))
+
+        assert mock_get.call_count == 1
+        assert snap["200dma"]["value"] == 60.2
+        assert snap["50dma"]["value"] == 61.75
+        assert snap["50dma"]["date"] == "2026-12-07"
+        assert snap["50dma"]["is_fresh"] is True
+        assert snap["50dma"]["source"] == "TraderMonty CSV"
+
+    @patch("breadth_csv_client.requests.get")
+    def test_snapshot_without_50_column_keeps_200_and_returns_none_for_50(self, mock_get):
+        from breadth_csv_client import fetch_breadth_snapshot
+
+        mock_get.return_value = _mock_response(SAMPLE_CSV)
+        snap = fetch_breadth_snapshot(as_of_date=date(2026, 2, 18))
+
+        assert snap["200dma"]["value"] == 64.81
+        assert snap["50dma"] is None
+
+    @patch("breadth_csv_client.requests.get")
+    def test_blank_50_value_falls_back_to_latest_row_that_has_it(self, mock_get):
+        from breadth_csv_client import fetch_breadth_snapshot
+
+        csv_text = SAMPLE_CSV_WITH_50.replace(",0.6175298804780877\n", ",\n")
+        mock_get.return_value = _mock_response(csv_text)
+        snap = fetch_breadth_snapshot(as_of_date=date(2026, 12, 8))
+
+        assert snap["200dma"]["date"] == "2026-12-07"
+        assert snap["50dma"]["date"] == "2026-12-04"
+        assert snap["50dma"]["value"] == 60.1
+
+    @patch("breadth_csv_client.requests.get")
+    def test_snapshot_respects_as_of(self, mock_get):
+        from breadth_csv_client import fetch_breadth_snapshot
+
+        mock_get.return_value = _mock_response(SAMPLE_CSV_WITH_50)
+        snap = fetch_breadth_snapshot(as_of_date=date(2026, 12, 5))
+
+        assert snap["50dma"]["date"] == "2026-12-04"
+
+    @patch("breadth_csv_client.requests.get")
+    def test_snapshot_fetch_failure_returns_none_for_both(self, mock_get):
+        from breadth_csv_client import fetch_breadth_snapshot
+
+        mock_get.side_effect = requests.ConnectionError("down")
+        snap = fetch_breadth_snapshot()
+
+        assert snap == {"200dma": None, "50dma": None}
