@@ -493,3 +493,47 @@ class TestCheckFreshness:
         mock_urlopen.return_value = self._make_mock_response(csv_text)
         result = check_freshness("https://example.com/ts.csv")
         assert result is None
+
+
+# ---------------------------------------------------------------------------
+# TestMainCli
+# ---------------------------------------------------------------------------
+class TestMainCli:
+    """CLI behaviour: Windows console encoding and the --markdown-out file."""
+
+    @staticmethod
+    def _run_main(monkeypatch, argv, stdout):
+        import sys
+
+        import analyze_sector_rotation as mod
+
+        monkeypatch.setattr(mod, "fetch_csv", lambda url, timeout=30: make_full_sector_set())
+        monkeypatch.setattr(
+            mod,
+            "check_freshness",
+            lambda url, timeout=30: {"date": "2026-12-08", "is_fresh": True, "warning": None},
+        )
+        monkeypatch.setattr(sys, "argv", ["analyze_sector_rotation.py", *argv])
+        monkeypatch.setattr(sys, "stdout", stdout)
+        mod.main()
+
+    def test_human_output_on_cp1252_console_does_not_crash(self, monkeypatch):
+        import io
+
+        raw = io.BytesIO()
+        stdout = io.TextIOWrapper(raw, encoding="cp1252")
+        self._run_main(monkeypatch, [], stdout)
+        stdout.flush()
+        assert b"Sector Rotation Analysis" in raw.getvalue()
+
+    def test_markdown_out_writes_report_next_to_json_stdout(self, monkeypatch, tmp_path):
+        import io
+
+        md_path = tmp_path / "sub" / "sector_rotation_x.md"
+        stdout = io.StringIO()
+        self._run_main(monkeypatch, ["--json", "--markdown-out", str(md_path)], stdout)
+        data = json.loads(stdout.getvalue())
+        assert "groups" in data
+        text = md_path.read_text(encoding="utf-8")
+        assert text.startswith("# Sector Rotation Analysis")
+        assert "Sector Ranking" in text

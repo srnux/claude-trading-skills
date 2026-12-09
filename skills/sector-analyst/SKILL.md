@@ -49,6 +49,9 @@ python3 scripts/analyze_sector_rotation.py --json
 
 # Save to file
 python3 scripts/analyze_sector_rotation.py --save --output-dir reports/
+
+# JSON on stdout plus a readable Markdown report from the same run
+python3 scripts/analyze_sector_rotation.py --json \n  --markdown-out reports/sector_rotation_<ts>.md > reports/sector_rotation_<ts>.json
 ```
 
 ## Analysis Workflow
