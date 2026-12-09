@@ -688,7 +688,17 @@ def main() -> None:
         "--uptrend-url", default=UPTREND_CSV_URL, help="Custom uptrend timeseries CSV URL"
     )
     parser.add_argument("--timeout", type=int, default=30, help="HTTP timeout in seconds")
+    parser.add_argument(
+        "--markdown-out",
+        metavar="PATH",
+        help="Also write the human-readable Markdown report to PATH (works with --json)",
+    )
     args = parser.parse_args()
+
+    # The report contains characters (e.g. arrows) that a Windows cp1252
+    # console cannot encode; print them as UTF-8 instead of crashing.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     # 1. Freshness check
     print("Checking data freshness...", file=sys.stderr)
@@ -730,6 +740,17 @@ def main() -> None:
         output = format_human(ranking, groups, overbought, oversold, trends, cycle, freshness)
 
     print(output)
+
+    if args.markdown_out:
+        import os
+
+        markdown = format_human(ranking, groups, overbought, oversold, trends, cycle, freshness)
+        md_dir = os.path.dirname(args.markdown_out)
+        if md_dir:
+            os.makedirs(md_dir, exist_ok=True)
+        with open(args.markdown_out, "w", encoding="utf-8") as f:
+            f.write(markdown)
+        print(f"Markdown report saved to {args.markdown_out}", file=sys.stderr)
 
     # 5. Save to file
     if args.save:
