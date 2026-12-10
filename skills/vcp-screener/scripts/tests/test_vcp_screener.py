@@ -2226,6 +2226,17 @@ def test_prefilter_stable_quote_volume_fallback():
     assert passed is True
 
 
+@pytest.mark.parametrize("field", ["price", "yearLow", "yearHigh", "volume"])
+def test_prefilter_null_quote_field_rejects_without_crash(field):
+    """Regression: a quote with a null field (e.g. Alpaca bars too short for a
+    52-week low) must be rejected, not crash the whole screen with TypeError."""
+    quote = {"price": 300.0, "yearLow": 100.0, "yearHigh": 310.0, "volume": 5_000_000}
+    quote[field] = None
+    passed, score = pre_filter_stock(quote)
+    assert passed is False
+    assert score == 0
+
+
 def test_below_stop_report_shows_stop_violated():
     """BELOW STOP LEVEL should show 'STOP VIOLATED' in report, not buy guidance."""
     stock = {
