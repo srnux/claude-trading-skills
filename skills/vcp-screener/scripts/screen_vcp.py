@@ -267,13 +267,15 @@ def pre_filter_stock(quote: dict) -> tuple:
     Returns:
         (passed: bool, stage2_likelihood_score: float)
     """
-    price = quote.get("price", 0)
-    year_high = quote.get("yearHigh", 0)
-    year_low = quote.get("yearLow", 0)
+    # A field can be present but null (e.g. an Alpaca-derived quote whose bar
+    # history is too short for a 52-week low); treat null as 0 so it fails.
+    price = quote.get("price") or 0
+    year_high = quote.get("yearHigh") or 0
+    year_low = quote.get("yearLow") or 0
     # FMP's /stable quote dropped the v3-only `avgVolume` field, so fall back to
     # the session `volume` as a liquidity floor; without this the < 200k check
     # rejects 100% of the universe. (v3 `avgVolume` still wins when present.)
-    avg_volume = quote.get("avgVolume") or quote.get("volume", 0)
+    avg_volume = quote.get("avgVolume") or quote.get("volume") or 0
 
     if price <= 10:
         return False, 0
