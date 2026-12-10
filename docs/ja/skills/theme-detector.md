@@ -14,7 +14,7 @@ permalink: /ja/skills/theme-detector/
 クロスセクターの上昇・下落テーマを3次元スコアリングで検出するスキルです。
 {: .fs-6 .fw-300 }
 
-<span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> <span class="badge badge-optional">FINVIZ Elite任意</span>
+<span class="badge badge-free">API不要</span> <span class="badge badge-optional">Alpaca任意</span> <span class="badge badge-optional">FMP任意</span> <span class="badge badge-optional">FINVIZ Elite任意</span>
 
 [スキルパッケージをダウンロード (.skill)](https://github.com/tradermonty/claude-trading-skills/raw/main/skill-packages/theme-detector.skill){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
 [GitHubでソースを見る](https://github.com/tradermonty/claude-trading-skills/tree/main/skills/theme-detector){: .btn .fs-5 .mb-4 .mb-md-0 }
@@ -60,7 +60,7 @@ Theme Detectorは、FINVIZの業種・セクターパフォーマンスデータ
 
 ## 2. 前提条件
 
-コア機能はAPIキーなしで動作します。FINVIZ EliteとFMP APIは任意で精度と速度を向上させます。
+コア機能はAPIキーなしで動作します。FINVIZ Elite、Alpaca、FMP APIは任意で精度と速度を向上させます。P/Eは常にyfinanceから取得します。
 
 | 項目 | 要否 | 説明 |
 |------|------|------|
@@ -74,7 +74,8 @@ Theme Detectorは、FINVIZの業種・セクターパフォーマンスデータ
 | `finvizfinance` | 任意 | FINVIZ Eliteモード用 |
 | `PyYAML` | 任意 | `--themes-config` カスタムテーマ用 |
 | FINVIZ Elite APIキー | 任意 | 高速モード（2-3分 vs 5-8分）、全業種フルカバレッジ |
-| FMP APIキー | 任意 | P/Eバリュエーションデータの取得 |
+| Alpaca APIキー | 任意 | ETF出来高比率と銘柄RSI・52週距離用の日足（`sip`フィードのみ、約3リクエスト）。欠損はyfinanceで補完 |
+| FMP APIキー | 任意 | `--dynamic-stocks` 時のETF保有銘柄のみ（価格スキャナーはFMP不使用） |
 
 **インストール:**
 
@@ -463,7 +464,7 @@ python3 skills/theme-detector/scripts/theme_detector.py [OPTIONS]
 |-----------|------|-----------|
 | `--output-dir` | 出力ディレクトリ | `reports/` |
 | `--finviz-api-key` | FINVIZ Elite APIキー | `$FINVIZ_API_KEY` |
-| `--fmp-api-key` | FMP APIキー（バリュエーション用） | `$FMP_API_KEY` |
+| `--fmp-api-key` | FMP APIキー（`--dynamic-stocks` のETF保有銘柄用） | `$FMP_API_KEY` |
 | `--finviz-mode` | FINVIZモード: `elite` / `public` | 自動検出 |
 | `--max-themes` | レポートに含める最大テーマ数 | `10` |
 | `--max-stocks-per-theme` | テーマあたりの最大代表銘柄数 | `10` |

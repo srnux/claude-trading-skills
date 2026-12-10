@@ -303,11 +303,13 @@ direction = majority_vote([ind.rank_direction for ind in theme.industries])
 - Rate limit: 2.0s between requests (aggressive scraping may trigger blocks)
 - Coverage: Top 20 stocks per industry by market cap
 
-### Secondary: FMP API (optional)
+### Secondary: Alpaca daily bars (optional) with yfinance fallback
 
-- P/E ratios for valuation analysis
-- Not required; FINVIZ forward P/E used as fallback
-- Useful for more granular valuation metrics
+- One year of daily bars for ETFs and stocks: RSI-14, 52-week distances, 20/60-day volume ratio
+- Consolidated `sip` feed only (no `iex` fallback, which carries one exchange's volume)
+- About 3 batched requests per run; symbols Alpaca does not return come from yfinance
+- P/E ratios come from yfinance (Alpaca has no fundamentals; FMP's /stable quote has no P/E)
+- FMP is used only for ETF holdings with `--dynamic-stocks`
 
 ### Tertiary: uptrend-dashboard (optional)
 

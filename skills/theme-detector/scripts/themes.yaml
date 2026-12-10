@@ -155,7 +155,7 @@ cross_sector:
       - Software - Infrastructure
       - Financial Data & Stock Exchanges
     proxy_etfs: [BITO, BLOK, BITQ]
-    static_stocks: [COIN, MSTR, MARA, RIOT, CLSK, HUT, BITF, HIVE, SQ, PYPL]
+    static_stocks: [COIN, MSTR, MARA, RIOT, CLSK, HUT, BITF, HIVE, XYZ, PYPL]
     etf_count: 4
 
   - theme_name: "Nuclear & Uranium"

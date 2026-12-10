@@ -547,6 +547,19 @@ def _live_market_date() -> date:
     return datetime.now(ZoneInfo("America/New_York")).date()
 
 
+def _build_scanner(as_of_date):
+    """ETF/stock scanner: Alpaca bars when its keys are set, else yfinance only."""
+    from alpaca_bars import AlpacaBars
+    from etf_scanner import ETFScanner
+
+    alpaca = AlpacaBars.from_env(as_of_date=as_of_date)
+    print(
+        f"  Bars: {'Alpaca (sip) with yfinance fallback' if alpaca else 'yfinance only'}",
+        file=sys.stderr,
+    )
+    return ETFScanner(alpaca=alpaca, as_of_date=as_of_date)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     run_date = args.as_of_date or _live_market_date().isoformat()
@@ -563,7 +576,6 @@ def main(argv: list[str] | None = None) -> int:
     # and are only needed at runtime, not when importing helpers for testing.
     from calculators.theme_classifier import deduplicate_themes, enrich_vertical_themes
     from config_loader import load_themes_config
-    from etf_scanner import ETFScanner
     from finviz_performance_client import cap_outlier_performances, get_industry_performance
     from uptrend_client import fetch_sector_uptrend_data, is_data_stale
 
@@ -691,7 +703,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         metadata["data_sources"]["narrative_scores"] = {"path": None, "themes": 0}
 
-    scanner = ETFScanner(fmp_api_key=args.fmp_api_key, as_of_date=run_date_value)
+    scanner = _build_scanner(run_date_value)
 
     preselection_etfs = sorted(
         {etf for theme in themes for etf in theme.get("proxy_etfs", []) if etf}
@@ -809,20 +821,14 @@ def main(argv: list[str] | None = None) -> int:
     metadata["data_sources"]["scanner_backend"] = scanner_stats
     stock_s = scanner_stats.get("stock", {})
     etf_s = scanner_stats.get("etf", {})
-    print(
-        f"  Scanner (stock): FMP {stock_s.get('fmp_calls', 0)} calls "
-        f"({stock_s.get('fmp_failures', 0)} failures), "
-        f"yfinance: {stock_s.get('yf_calls', 0)} calls "
-        f"({stock_s.get('yf_fallbacks', 0)} fallbacks)",
-        file=sys.stderr,
-    )
-    print(
-        f"  Scanner (ETF):   FMP {etf_s.get('fmp_calls', 0)} calls "
-        f"({etf_s.get('fmp_failures', 0)} failures), "
-        f"yfinance: {etf_s.get('yf_calls', 0)} calls "
-        f"({etf_s.get('yf_fallbacks', 0)} fallbacks)",
-        file=sys.stderr,
-    )
+    for label, ctx in (("stock", stock_s), ("ETF", etf_s)):
+        print(
+            f"  Scanner ({label}): Alpaca {ctx.get('alpaca_symbols', 0)} symbols "
+            f"({ctx.get('alpaca_missing', 0)} missing), "
+            f"yfinance: {ctx.get('yf_calls', 0)} calls "
+            f"({ctx.get('yf_fallbacks', 0)} fallbacks)",
+            file=sys.stderr,
+        )
 
     # -----------------------------------------------------------------------
     # Step 7: Fetch uptrend-dashboard data

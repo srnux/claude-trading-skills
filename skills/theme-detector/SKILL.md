@@ -84,7 +84,19 @@ FINVIZ Elite (recommended for full industry coverage and speed):
 export FINVIZ_API_KEY=your_finviz_elite_api_key_here
 ```
 
-FMP API (optional, for P/E ratio valuation data):
+Alpaca (optional, recommended; free account works): daily bars for the ETF
+volume ratios and the stock RSI / 52-week distances, about 3 batched requests
+per run (limit 200/minute). Only the consolidated `sip` feed is used, never
+`iex` (one exchange's volume would distort the volume ratio). Without the keys,
+or when Alpaca refuses or misses a symbol, yfinance fills in. P/E always comes
+from yfinance. `MARKET_DATA_SOURCE=fmp` turns Alpaca off.
+```bash
+export ALPACA_API_KEY=your_key_id
+export ALPACA_SECRET_KEY=your_secret
+```
+
+FMP API (optional): only for ETF holdings with `--dynamic-stocks`. The price
+scanner does not use FMP.
 ```bash
 export FMP_API_KEY=your_fmp_api_key_here
 ```

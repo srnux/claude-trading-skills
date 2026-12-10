@@ -2252,10 +2252,14 @@ skills:
   timeframe: weekly
   difficulty: intermediate
   integrations:
+  - id: alpaca
+    type: market_data
+    requirement: optional
+    note: Daily bars for ETF volume ratios and stock RSI / 52-week distances (sip feed only); yfinance fills gaps
   - id: fmp
     type: market_data
     requirement: optional
-    note: Financial Modeling Prep API
+    note: FMP only for ETF holdings with --dynamic-stocks; prices from Alpaca or yfinance
   - id: finviz
     type: screener
     requirement: recommended

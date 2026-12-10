@@ -165,7 +165,7 @@ This reference defines market themes by their constituent FINVIZ industries, sec
 - **Industries**: Capital Markets, Software - Application, Financial Data & Stock Exchanges, Information Technology Services
 - **Sectors**: Financial Services, Technology
 - **Proxy ETFs**: BITO, BLOK, BITQ, IBIT, DAPP
-- **Static stocks**: COIN, MSTR, MARA, RIOT, CLSK, HUT, BITF, SQ, PYPL, HOOD, CIFR, IREN, HIVE, CORZ, BTBT
+- **Static stocks**: COIN, MSTR, MARA, RIOT, CLSK, HUT, BITF, XYZ, PYPL, HOOD, CIFR, IREN, HIVE, CORZ, BTBT
 - **Min matching industries**: 2
 
 **Note:** Crypto theme uses proxy ETFs and static stocks as primary signals rather than industry classification, since blockchain companies span multiple traditional industries.
