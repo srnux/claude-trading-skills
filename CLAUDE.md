@@ -305,7 +305,7 @@ The table below is **auto-generated** from `skills-index.yaml` by `scripts/gener
 | **Strategy Pivot Designer** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Pivot proposal generator; pure calculation |
 | **Swing Candidate Metrics** | 🟡 Optional | ❌ Not used | 🟡 Optional | 🟡 Optional | FMP bars, earnings date and price-target consensus; FMP or Alpaca keys are required (at least one) |
 | **Technical Analyst** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Optional weekly OHLCV fallback for contrarian confirmation (Shapiro step 3) |
-| **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | ❌ Not used | ❌ Not used | Financial Modeling Prep API |
+| **Theme Detector** | 🟡 Optional | 🟡 Optional (Recommended) | 🟡 Optional | ❌ Not used | FMP only for ETF holdings with --dynamic-stocks; prices from Alpaca or yfinance |
 | **Trade Hypothesis Ideator** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Hypothesis generation from journal/data inputs; pure calculation |
 | **Trade Performance Coach** | ❌ Not used | ❌ Not used | ❌ Not used | ❌ Not used | Works from local trader-memory / postmortem / journal records; no network or paid API required |
 | **Trader Memory Core** | 🟡 Optional | ❌ Not used | ❌ Not used | ❌ Not used | Financial Modeling Prep API |

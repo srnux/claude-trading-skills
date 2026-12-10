@@ -75,9 +75,10 @@ pip install requests beautifulsoup4 lxml pandas numpy yfinance
 | API | Benefit | Cost |
 |-----|---------|------|
 | FINVIZ Elite | Full stock universe per industry, faster execution (~2-3 min vs 5-8 min), real-time data | $39.50/mo |
-| FMP API | P/E ratio valuation data for lifecycle assessment, ETF holdings for theme confirmation | Free tier: 250/day |
+| Alpaca | Daily bars for ETF volume ratios and stock RSI / 52-week distances in about 3 batched requests (consolidated `sip` feed only); yfinance fills any gaps | Free account |
+| FMP API | ETF holdings for `--dynamic-stocks` only; the price scanner does not use FMP | Free tier: 250/day |
 
-> The skill works fully without any API keys. FINVIZ Elite and FMP enhance coverage and speed but are not required.
+> The skill works fully without any API keys. FINVIZ Elite, Alpaca and FMP enhance coverage and speed but are not required. P/E always comes from yfinance.
 {: .tip }
 
 ---
@@ -113,7 +114,7 @@ python3 skills/theme-detector/scripts/theme_detector.py --output-dir reports/
    - **Duration score** -- How long the theme has been active in history, falling back to performance horizons when no history exists
    - **Extremity clustering** -- Concentration of RSI readings at extremes
    - **Price extreme saturation** -- Stocks at 52-week highs/lows
-   - **Valuation premium** -- P/E premium vs historical norms (requires FMP)
+   - **Valuation premium** -- P/E premium vs historical norms (P/E from yfinance)
    - **ETF proliferation** -- Number of thematic ETFs (more = more mature/crowded)
 8. **Direction detection** -- Classifies each theme as LEAD/LAG from signed weighted industry performance while keeping activity strength direction-neutral.
 9. **Narrative confirmation** -- For top 5 themes, Claude performs WebSearch queries to validate whether the quantitative signal aligns with real-world news and analyst coverage. Scripts can also consume offline `--narrative-scores` JSON; they do not make live news calls.
@@ -349,7 +350,7 @@ WebSearch-based narrative confirmation depends on internet connectivity and sear
 |----------|----------|---------|-------------|
 | `--output-dir` | No | `reports/` | Output directory for reports |
 | `--finviz-api-key` | No | `$FINVIZ_API_KEY` | FINVIZ Elite API key |
-| `--fmp-api-key` | No | `$FMP_API_KEY` | FMP API key for valuation data |
+| `--fmp-api-key` | No | `$FMP_API_KEY` | FMP API key for ETF holdings (`--dynamic-stocks`) |
 | `--finviz-mode` | No | Auto-detected | Force `public` or `elite` mode |
 | `--max-themes` | No | `10` | Maximum themes in report |
 | `--max-stocks-per-theme` | No | `10` | Max representative stocks per theme |

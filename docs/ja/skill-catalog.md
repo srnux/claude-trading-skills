@@ -175,7 +175,7 @@ permalink: /ja/skill-catalog/
 
 | スキル | 説明 | API要件 |
 |--------|------|---------|
-| **Theme Detector** | FINVIZの業種データで上昇・下落テーマを3次元スコアリング（Heat、Lifecycle、Confidence）で検出 | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">FMP任意</span> <span class="badge badge-optional">FINVIZ任意</span> |
+| **Theme Detector** | FINVIZの業種データで上昇・下落テーマを3次元スコアリング（Heat、Lifecycle、Confidence）で検出 | <span class="badge badge-free">API不要</span> <span class="badge badge-optional">Alpaca任意</span> <span class="badge badge-optional">FMP任意</span> <span class="badge badge-optional">FINVIZ任意</span> |
 | **[Scenario Analyzer]({{ '/ja/skills/scenario-analyzer/' | relative_url }})** | ニュースヘッドラインから18ヶ月シナリオ分析。1次・2次・3次影響と推奨銘柄を生成 | <span class="badge badge-free">API不要</span> |
 | **[Backtest Expert]({{ '/ja/skills/backtest-expert/' | relative_url }})** | 戦略仮説のパラメータ堅牢性検証、ウォークフォワード検証を含むプロフェッショナルグレード検証フレームワーク | <span class="badge badge-free">API不要</span> |
 | **[manifoldbt Backtester]({{ '/ja/skills/manifoldbt-backtester/' | relative_url }})** | Runs a declarative strategy spec over OHLCV bars with the manifoldbt Rust engine and emits the eight inputs backtest-expert scores _(EN, awaiting translation)_ | <span class="badge badge-free">API不要</span> |
@@ -399,7 +399,7 @@ permalink: /ja/skill-catalog/
 | Strategy Pivot Designer | - | - | - | - |
 | Swing Candidate Metrics | 任意 | - | 任意 | 任意 |
 | Technical Analyst | 任意 | - | - | - |
-| Theme Detector | 任意 | 推奨 | - | - |
+| Theme Detector | 任意 | 推奨 | 任意 | - |
 | Trade Hypothesis Ideator | - | - | - | - |
 | Trade Performance Coach | - | - | - | - |
 | Trader Memory Core | 任意 | - | - | - |

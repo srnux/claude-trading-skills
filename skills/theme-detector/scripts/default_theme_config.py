@@ -325,7 +325,7 @@ DEFAULT_THEMES_CONFIG: dict = {
                 "HUT",
                 "BITF",
                 "HIVE",
-                "SQ",
+                "XYZ",
                 "PYPL",
             ],
         },

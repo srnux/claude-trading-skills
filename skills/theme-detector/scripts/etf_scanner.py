@@ -2,23 +2,24 @@
 """
 Theme Detector - ETF & Stock Metrics Scanner
 
-Uses FMP API (preferred) with yfinance fallback for batch downloading
-stock/ETF data and computing technical metrics: RSI-14, 52-week distance,
-PE ratio, volume ratios.
+Daily bars come from Alpaca (consolidated sip feed, batched, see
+alpaca_bars.py) when ALPACA_API_KEY / ALPACA_SECRET_KEY are set, with a
+per-symbol yfinance fallback for anything Alpaca does not return. Computes
+RSI-14, 52-week distances and 20/60-day volume ratios from those bars.
+P/E comes from yfinance (Alpaca carries no fundamentals).
 
-FMP API key is optional; without it, yfinance is used exclusively.
+FMP is not used here: its /stable quote has no P/E field and the
+US-stocks plan refuses ETFs and some foreign US listings (402).
 """
 
 import sys
-import time
 from datetime import date, timedelta
 from typing import Any, Optional
 
 try:
-    import numpy as np
     import pandas as pd
 except ImportError:
-    print("ERROR: pandas/numpy not found. Install with: pip install pandas numpy", file=sys.stderr)
+    print("ERROR: pandas not found. Install with: pip install pandas", file=sys.stderr)
     sys.exit(1)
 
 try:
@@ -27,96 +28,6 @@ try:
     HAS_YFINANCE = True
 except ImportError:
     HAS_YFINANCE = False
-
-try:
-    import requests as _requests_lib
-
-    HAS_REQUESTS = True
-except ImportError:
-    HAS_REQUESTS = False
-
-
-# ---------------------------------------------------------------------------
-# FMP endpoint definitions (R2-1: callable URL builders for stable/v3)
-# ---------------------------------------------------------------------------
-
-
-def _stable_quote_url(base: str, symbols_str: str, params: dict) -> tuple[str, dict]:
-    """stable/quote?symbol=A,B"""
-    params["symbol"] = symbols_str
-    return base, params
-
-
-def _v3_quote_url(base: str, symbols_str: str, params: dict) -> tuple[str, dict]:
-    """api/v3/quote/A,B"""
-    return f"{base}/{symbols_str}", params
-
-
-def _stable_hist_url(base: str, symbols_str: str, params: dict) -> tuple[str, dict]:
-    """stable/historical-price-eod/full?symbol=SYM&from=&to="""
-    params["symbol"] = symbols_str
-    # The /stable EOD endpoint ignores `timeseries`; convert it to a from/to
-    # range (~2x calendar days to cover N trading days, +10 slack).
-    days = params.pop("timeseries", None)
-    as_of = params.pop("_as_of", None)
-    if days is not None:
-        today = date.fromisoformat(as_of) if as_of else date.today()
-        params["from"] = (today - timedelta(days=int(days) * 2 + 10)).isoformat()
-        params["to"] = today.isoformat()
-    return base, params
-
-
-def _v3_hist_url(base: str, symbols_str: str, params: dict) -> tuple[str, dict]:
-    """api/v3/historical-price-full/A,B?..."""
-    params.pop("_as_of", None)
-    return f"{base}/{symbols_str}", params
-
-
-def _normalize_eod_flat_list(data: Any, symbols_str: str) -> Any:
-    """Convert a /stable historical-price-eod/full flat list to the v3 shape.
-
-    Input  : [{"symbol": "AAPL", "date": .., "close": .., ...}, ...]
-    Output : {"symbol": "AAPL", "historical": [...]}
-    Non-list input (v3 dict / historicalStockList) passes through unchanged;
-    returns None when no row matches the requested symbol.
-    """
-    if not isinstance(data, list):
-        return data
-    norm = symbols_str.replace("-", ".")
-    rows = [
-        r
-        for r in data
-        if isinstance(r, dict) and (r.get("symbol") or symbols_str).replace("-", ".") == norm
-    ]
-    if not rows:
-        return None
-    return {"symbol": symbols_str, "historical": rows}
-
-
-_FMP_ENDPOINTS = {
-    "quote": [
-        ("https://financialmodelingprep.com/stable/quote", _stable_quote_url),
-        ("https://financialmodelingprep.com/api/v3/quote", _v3_quote_url),
-    ],
-    "historical": [
-        ("https://financialmodelingprep.com/stable/historical-price-eod/full", _stable_hist_url),
-        ("https://financialmodelingprep.com/api/v3/historical-price-full", _v3_hist_url),
-    ],
-}
-
-
-def _history_row_on_or_before(row: Any, as_of_date: date) -> bool:
-    """Accept only well-formed dated rows that do not exceed the PIT ceiling."""
-    if not isinstance(row, dict):
-        return False
-    raw_date = row.get("date")
-    if not isinstance(raw_date, str):
-        return False
-    try:
-        row_date = date.fromisoformat(raw_date[:10])
-    except ValueError:
-        return False
-    return row_date <= as_of_date
 
 
 _OHLCV_FIELDS = {"Open", "High", "Low", "Close", "Adj Close", "Volume"}
@@ -167,333 +78,94 @@ def _frame_on_or_before(data: pd.DataFrame, as_of_date: date) -> pd.DataFrame:
 class ETFScanner:
     """Scans ETFs and stocks for volume ratios and technical metrics.
 
-    Supports FMP API (preferred) with automatic yfinance fallback.
+    Alpaca bars first (when a client is given), yfinance per missing symbol.
     """
 
-    # One symbol per request: FMP's /stable endpoints do not support
-    # comma-batched symbols (that is a paid legacy feature that silently
-    # returns []), so quotes/history are fetched individually.
-    FMP_HIST_BATCH_SIZE = 1
-    FMP_QUOTE_BATCH_SIZE = 1
-
-    _ENDPOINT_FAILURE_THRESHOLD = 3  # disable endpoint after N consecutive failures
-
-    def __init__(
-        self,
-        fmp_api_key: Optional[str] = None,
-        rate_limit_sec: float = 0.3,
-        as_of_date: Optional[date] = None,
-    ):
+    def __init__(self, alpaca: Any = None, as_of_date: Optional[date] = None):
         self._cache: dict[str, pd.DataFrame] = {}
-        self._fmp_api_key = fmp_api_key
-        self._rate_limit_sec = rate_limit_sec
+        self._alpaca = alpaca
         self._as_of_date = as_of_date
-        self._last_request_time = 0.0
-        self._fmp_quote_cache: dict[str, dict] = {}  # normalized_symbol -> quote dict
         self._stats: dict[str, dict[str, int]] = {
-            "stock": {"fmp_calls": 0, "fmp_failures": 0, "yf_calls": 0, "yf_fallbacks": 0},
-            "etf": {"fmp_calls": 0, "fmp_failures": 0, "yf_calls": 0, "yf_fallbacks": 0},
+            ctx: {"alpaca_symbols": 0, "alpaca_missing": 0, "yf_calls": 0, "yf_fallbacks": 0}
+            for ctx in ("stock", "etf")
         }
-        self._current_stats_context: str = "stock"
-        # Circuit breaker: track consecutive failures per endpoint URL prefix
-        self._endpoint_failures: dict[str, int] = {}
-        self._disabled_endpoints: set[str] = set()
 
     def backend_stats(self) -> dict[str, Any]:
-        """Return backend usage statistics with both flat and nested formats.
+        """Backend usage: flat totals plus per-context (stock / etf) counts.
 
-        Flat keys (backward compatible): fmp_calls, fmp_failures, yf_calls, yf_fallbacks
-        Nested keys: stock.{...}, etf.{...}
+        alpaca_symbols: symbols served by Alpaca; alpaca_missing: symbols
+        Alpaca was asked for but did not return; yf_calls: yfinance
+        downloads; yf_fallbacks: batches where yfinance filled Alpaca gaps.
         """
-        flat: dict[str, int] = {}
-        for key in ["fmp_calls", "fmp_failures", "yf_calls", "yf_fallbacks"]:
-            flat[key] = self._stats["stock"][key] + self._stats["etf"][key]
+        keys = ["alpaca_symbols", "alpaca_missing", "yf_calls", "yf_fallbacks"]
+        flat = {k: self._stats["stock"][k] + self._stats["etf"][k] for k in keys}
         return {
             **flat,
+            "alpaca_enabled": self._alpaca is not None,
             "stock": dict(self._stats["stock"]),
             "etf": dict(self._stats["etf"]),
         }
 
+    def _alpaca_frames(self, symbols: list[str], ctx: str) -> dict[str, pd.DataFrame]:
+        if self._alpaca is None:
+            return {}
+        frames = self._alpaca.daily_frames(symbols)
+        self._stats[ctx]["alpaca_symbols"] += len(frames)
+        self._stats[ctx]["alpaca_missing"] += len([s for s in symbols if s not in frames])
+        return frames
+
     # -------------------------------------------------------------------
-    # Symbol normalization (R2-4)
+    # Metrics from a yfinance-shaped frame (shared by both sources)
     # -------------------------------------------------------------------
     @staticmethod
-    def _normalize_symbol_for_fmp(symbol: str) -> str:
-        """Normalize symbol for FMP API (e.g., BRK-B -> BRK.B)."""
-        return symbol.replace("-", ".")
-
-    # -------------------------------------------------------------------
-    # FMP infrastructure (R2-1: callable URL builder)
-    # -------------------------------------------------------------------
-    def _fmp_rate_limit(self):
-        now = time.time()
-        elapsed = now - self._last_request_time
-        if elapsed < self._rate_limit_sec:
-            time.sleep(self._rate_limit_sec - elapsed)
-        self._last_request_time = time.time()
-
-    def _fmp_request(
-        self, endpoint_key: str, symbols_str: str, extra_params: Optional[dict] = None
-    ) -> Optional[Any]:
-        """Try each endpoint (stable -> v3) with circuit breaker.
-
-        Endpoints that fail consecutively are disabled to avoid wasting
-        API calls and triggering rate limits from the provider.
-
-        Args:
-            endpoint_key: "quote" or "historical"
-            symbols_str: comma-separated symbols (already normalized)
-            extra_params: e.g. {"timeseries": 20}
-
-        Returns:
-            Parsed JSON or None on all failures.
-        """
-        if not HAS_REQUESTS or not self._fmp_api_key:
-            return None
-
-        params = {}
-        if extra_params:
-            params.update(extra_params)
-
-        ctx = self._current_stats_context
-        for base_url, url_builder in _FMP_ENDPOINTS[endpoint_key]:
-            # Circuit breaker: skip endpoints with too many consecutive failures
-            if base_url in self._disabled_endpoints:
-                continue
-
-            url, final_params = url_builder(base_url, symbols_str, dict(params))
-            self._fmp_rate_limit()
-            self._stats[ctx]["fmp_calls"] += 1
-            try:
-                resp = _requests_lib.get(
-                    url, params=final_params, headers={"apikey": self._fmp_api_key}, timeout=15
-                )
-                if resp.status_code == 200:
-                    data = resp.json()
-                    if endpoint_key == "historical":
-                        # /stable returns a flat OHLCV list; reshape to the v3
-                        # {"symbol", "historical"} dict the parser expects.
-                        data = _normalize_eod_flat_list(data, symbols_str)
-                    if data:
-                        # Reset failure count on success
-                        self._endpoint_failures[base_url] = 0
-                        return data
-            except Exception:
-                pass
-
-            self._stats[ctx]["fmp_failures"] += 1
-            failures = self._endpoint_failures.get(base_url, 0) + 1
-            self._endpoint_failures[base_url] = failures
-            if failures >= self._ENDPOINT_FAILURE_THRESHOLD:
-                self._disabled_endpoints.add(base_url)
-
-        return None
-
-    # -------------------------------------------------------------------
-    # FMP quote fetch (R2-4: normalized cache)
-    # -------------------------------------------------------------------
-    def _fetch_fmp_quotes(self, symbols: list[str]) -> dict[str, dict]:
-        """Batch fetch quotes. Returns {original_symbol: quote_dict}."""
-        result: dict[str, dict] = {}
-        uncached = []
-        for s in symbols:
-            norm = self._normalize_symbol_for_fmp(s)
-            if norm not in self._fmp_quote_cache:
-                uncached.append(s)
-
-        for i in range(0, len(uncached), self.FMP_QUOTE_BATCH_SIZE):
-            batch = uncached[i : i + self.FMP_QUOTE_BATCH_SIZE]
-            normalized = [self._normalize_symbol_for_fmp(s) for s in batch]
-            data = self._fmp_request("quote", ",".join(normalized))
-            if isinstance(data, list):
-                for item in data:
-                    sym = self._normalize_symbol_for_fmp(item.get("symbol", ""))
-                    self._fmp_quote_cache[sym] = item
-
-        # Per-symbol retry for missing: try original symbol if different
-        for s in uncached:
-            norm = self._normalize_symbol_for_fmp(s)
-            if norm in self._fmp_quote_cache:
-                continue
-            if norm != s:
-                data = self._fmp_request("quote", s)
-                if isinstance(data, list):
-                    for item in data:
-                        sym = self._normalize_symbol_for_fmp(item.get("symbol", ""))
-                        self._fmp_quote_cache[sym] = item
-
-        for s in symbols:
-            norm = self._normalize_symbol_for_fmp(s)
-            cached = self._fmp_quote_cache.get(norm)
-            if cached:
-                result[s] = cached
+    def _volume_ratio_from_frame(symbol: str, data: Optional[pd.DataFrame]) -> dict:
+        result = {"symbol": symbol, "vol_20d": None, "vol_60d": None, "vol_ratio": None}
+        if data is None or data.empty or "Volume" not in data.columns:
+            return result
+        volume = data["Volume"].dropna()
+        if len(volume) < 20:
+            return result
+        vol_20d = float(volume.tail(20).mean())
+        vol_60d = float(volume.tail(60).mean()) if len(volume) >= 60 else float(volume.mean())
+        result["vol_20d"] = vol_20d
+        result["vol_60d"] = vol_60d
+        result["vol_ratio"] = vol_20d / vol_60d if vol_60d > 0 else None
         return result
 
-    # -------------------------------------------------------------------
-    # FMP historical fetch (R2-2: per-symbol retry)
-    # -------------------------------------------------------------------
-    def _fetch_fmp_historical(
-        self, symbols: list[str], timeseries: int = 20
-    ) -> dict[str, list[dict]]:
-        """Batch fetch historical prices with per-symbol retry on partial failure."""
-        result: dict[str, list[dict]] = {}
-        extra = {"timeseries": timeseries}
-        if self._as_of_date is not None:
-            extra["_as_of"] = self._as_of_date.isoformat()
-
-        # Phase 1: batch fetch
-        for i in range(0, len(symbols), self.FMP_HIST_BATCH_SIZE):
-            batch = symbols[i : i + self.FMP_HIST_BATCH_SIZE]
-            normalized = [self._normalize_symbol_for_fmp(s) for s in batch]
-            data = self._fmp_request("historical", ",".join(normalized), extra)
-            if data is None:
-                continue
-            self._parse_historical_response(data, result)
-
-        # Phase 2: per-symbol retry for missing symbols
-        # Try normalized form first, then original if different
-        missing = [s for s in symbols if self._normalize_symbol_for_fmp(s) not in result]
-        for s in missing:
-            norm = self._normalize_symbol_for_fmp(s)
-            data = self._fmp_request("historical", norm, extra)
-            if data is not None:
-                self._parse_historical_response(data, result)
-                continue
-            # Retry with original symbol if normalization changed it
-            if norm != s:
-                data = self._fmp_request("historical", s, extra)
-                if data is not None:
-                    self._parse_historical_response(data, result)
-
-        # Map normalized keys back to original symbols
-        mapped: dict[str, list[dict]] = {}
-        for s in symbols:
-            norm = self._normalize_symbol_for_fmp(s)
-            if norm in result:
-                rows = result[norm]
-                if self._as_of_date is not None:
-                    rows = [row for row in rows if _history_row_on_or_before(row, self._as_of_date)]
-                if rows:
-                    mapped[s] = rows
-        return mapped
-
-    def _parse_historical_response(self, data: Any, result: dict) -> None:
-        """Parse FMP historical response (batch or single format).
-
-        Keys in result are always normalized (e.g., BRK.B not BRK-B).
-        """
-        if isinstance(data, dict):
-            if "historicalStockList" in data:
-                for entry in data["historicalStockList"]:
-                    sym = entry.get("symbol", "")
-                    if sym and "historical" in entry:
-                        result[self._normalize_symbol_for_fmp(sym)] = entry["historical"]
-            elif "historical" in data:
-                sym = data.get("symbol", "")
-                if sym:
-                    result[self._normalize_symbol_for_fmp(sym)] = data["historical"]
-
-    # -------------------------------------------------------------------
-    # FMP-based stock metrics
-    # -------------------------------------------------------------------
-    def _batch_stock_metrics_fmp(self, symbols: list[str]) -> list[dict]:
-        """Compute stock metrics using FMP quote + historical data."""
-        quotes = self._fetch_fmp_quotes(symbols)
-        historical = self._fetch_fmp_historical(symbols, timeseries=20)
-
-        results = []
-        for s in symbols:
-            entry = {
-                "symbol": s,
-                "rsi_14": None,
-                "dist_from_52w_high": None,
-                "dist_from_52w_low": None,
-                "pe_ratio": None,
-            }
-
-            # PE and 52w from quote
-            q = quotes.get(s, {})
-            pe = q.get("pe")
-            if pe is not None:
-                entry["pe_ratio"] = pe
-
-            price = q.get("price")
-            year_high = q.get("yearHigh")
-            year_low = q.get("yearLow")
-            if price and year_high and year_high > 0:
-                entry["dist_from_52w_high"] = round((year_high - price) / year_high, 4)
-            if price and year_low is not None and price > 0:
-                entry["dist_from_52w_low"] = round((price - year_low) / price, 4)
-
-            # RSI from historical close
-            hist = historical.get(s, [])
-            if hist:
-                closes = [d.get("close") for d in hist if d.get("close") is not None]
-                if len(closes) >= 15:
-                    # Historical comes newest-first from FMP; reverse for RSI
-                    prices_series = pd.Series(list(reversed(closes)))
-                    entry["rsi_14"] = self._calculate_rsi(prices_series, period=14)
-
-            results.append(entry)
-        return results
-
-    # -------------------------------------------------------------------
-    # FMP-based ETF volume ratios
-    # -------------------------------------------------------------------
-    def _batch_etf_volume_ratios_fmp(self, symbols: list[str]) -> dict[str, dict]:
-        """Compute ETF volume ratios using FMP historical data."""
-        historical = self._fetch_fmp_historical(symbols, timeseries=60)
-
-        result: dict[str, dict] = {}
-        for s in symbols:
-            entry = {"symbol": s, "vol_20d": None, "vol_60d": None, "vol_ratio": None}
-            hist = historical.get(s, [])
-            volumes = [d.get("volume") for d in hist if d.get("volume") is not None]
-
-            if len(volumes) >= 20:
-                # Historical comes newest-first
-                vol_20d = float(np.mean(volumes[:20]))
-                vol_60d = (
-                    float(np.mean(volumes[:60])) if len(volumes) >= 60 else float(np.mean(volumes))
-                )
-                entry["vol_20d"] = vol_20d
-                entry["vol_60d"] = vol_60d
-                entry["vol_ratio"] = vol_20d / vol_60d if vol_60d > 0 else None
-
-            result[s] = entry
-        return result
+    def _stock_metrics_from_frame(self, symbol: str, data: Optional[pd.DataFrame]) -> dict:
+        entry = {
+            "symbol": symbol,
+            "rsi_14": None,
+            "dist_from_52w_high": None,
+            "dist_from_52w_low": None,
+            "pe_ratio": None,
+        }
+        if data is None or data.empty:
+            return entry
+        close = data["Close"].dropna()
+        if len(close) < 2:
+            return entry
+        entry["rsi_14"] = self._calculate_rsi(close, period=14)
+        distances = self._calculate_52w_distances(
+            close, data["High"].dropna(), data["Low"].dropna()
+        )
+        entry.update(distances)
+        entry["pe_ratio"] = self._get_pe_ratio(symbol)
+        return entry
 
     # -------------------------------------------------------------------
     # yfinance-based methods (original implementations)
     # -------------------------------------------------------------------
     def _get_etf_volume_ratio_yfinance(self, symbol: str) -> dict:
         """Get 20-day / 60-day average volume ratio via yfinance."""
-        result = {"symbol": symbol, "vol_20d": None, "vol_60d": None, "vol_ratio": None}
-
         if not HAS_YFINANCE:
             print("WARNING: yfinance not installed.", file=sys.stderr)
-            return result
-
+            return self._volume_ratio_from_frame(symbol, None)
         try:
-            data = self._get_cached(symbol, period="6mo")
-            if data is None or data.empty or "Volume" not in data.columns:
-                return result
-
-            volume = data["Volume"].dropna()
-            if len(volume) < 20:
-                return result
-
-            vol_20d = float(volume.tail(20).mean())
-            vol_60d = float(volume.tail(60).mean()) if len(volume) >= 60 else float(volume.mean())
-
-            result["vol_20d"] = vol_20d
-            result["vol_60d"] = vol_60d
-            result["vol_ratio"] = vol_20d / vol_60d if vol_60d > 0 else None
-
+            return self._volume_ratio_from_frame(symbol, self._get_cached(symbol, period="6mo"))
         except Exception as e:
             print(f"WARNING: Volume ratio failed for {symbol}: {e}", file=sys.stderr)
-
-        return result
+            return self._volume_ratio_from_frame(symbol, None)
 
     def _batch_stock_metrics_yfinance(self, symbols: list[str]) -> list[dict]:
         """Batch-download stock data and compute metrics via yfinance."""
@@ -580,69 +252,41 @@ class ETFScanner:
         return results
 
     # -------------------------------------------------------------------
-    # Public methods (FMP -> yfinance symbol-level fallback)
+    # Public methods (Alpaca -> yfinance symbol-level fallback)
     # -------------------------------------------------------------------
     def get_etf_volume_ratio(self, symbol: str) -> dict:
-        """Get 20-day / 60-day average volume ratio for an ETF.
-
-        Args:
-            symbol: Ticker symbol (e.g., "XLK")
+        """Get 20-day / 60-day average volume ratio for one ETF.
 
         Returns:
-            Dict with keys: symbol, vol_20d, vol_60d, vol_ratio.
-            Values are None if data unavailable.
+            Dict with keys: symbol, vol_20d, vol_60d, vol_ratio (None if unavailable).
         """
-        if self._fmp_api_key and HAS_REQUESTS:
-            fmp_result = self._batch_etf_volume_ratios_fmp([symbol])
-            data = fmp_result.get(symbol, {})
-            if data.get("vol_20d") is not None:
-                return data
-
-        return self._get_etf_volume_ratio_yfinance(symbol)
+        return self.batch_etf_volume_ratios([symbol])[symbol]
 
     def batch_etf_volume_ratios(self, symbols: list[str]) -> dict[str, dict]:
-        """Batch fetch ETF volume ratios with FMP -> yfinance fallback.
-
-        Args:
-            symbols: List of ETF ticker symbols
-
-        Returns:
-            Dict mapping symbol -> {symbol, vol_20d, vol_60d, vol_ratio}
-        """
+        """Batch ETF volume ratios: Alpaca first, yfinance for missing symbols."""
         if not symbols:
             return {}
 
-        self._current_stats_context = "etf"
-        # Phase 1: Try FMP batch
-        fmp_results: dict[str, dict] = {}
-        fmp_attempted = self._fmp_api_key and HAS_REQUESTS
-        if fmp_attempted:
-            fmp_results = self._batch_etf_volume_ratios_fmp(symbols)
-
-        # Phase 2: yfinance for missing/empty
+        frames = self._alpaca_frames(symbols, "etf")
         result: dict[str, dict] = {}
-        missing_for_yf = []
+        missing = []
         for sym in symbols:
-            fmp_data = fmp_results.get(sym, {})
-            if fmp_data.get("vol_20d") is not None:
-                result[sym] = fmp_data
+            entry = self._volume_ratio_from_frame(sym, frames.get(sym))
+            if entry["vol_20d"] is not None:
+                result[sym] = entry
             else:
-                missing_for_yf.append(sym)
+                missing.append(sym)
 
-        if missing_for_yf:
-            if fmp_attempted:
+        if missing:
+            if self._alpaca is not None:
                 self._stats["etf"]["yf_fallbacks"] += 1
-            for sym in missing_for_yf:
+            for sym in missing:
                 self._stats["etf"]["yf_calls"] += 1
                 result[sym] = self._get_etf_volume_ratio_yfinance(sym)
-
-        return result
+        return {s: result[s] for s in symbols}
 
     def batch_stock_metrics(self, symbols: list[str]) -> list[dict]:
-        """Batch compute stock metrics with FMP -> yfinance symbol-level fallback.
-
-        Args:
-            symbols: List of ticker symbols
+        """Batch stock metrics: Alpaca bars first, yfinance for missing symbols.
 
         Returns:
             List of dicts with keys: symbol, rsi_14, dist_from_52w_high,
@@ -651,57 +295,23 @@ class ETFScanner:
         if not symbols:
             return []
 
-        self._current_stats_context = "stock"
-        # Phase 1: FMP results (accept any non-empty result)
-        fmp_results: dict[str, dict] = {}
-        fmp_attempted = self._fmp_api_key and HAS_REQUESTS
-        metric_keys = ["pe_ratio", "rsi_14", "dist_from_52w_high", "dist_from_52w_low"]
-        if fmp_attempted:
-            fmp_list = self._batch_stock_metrics_fmp(symbols)
-            for m in fmp_list:
-                sym = m["symbol"]
-                has_any = any(m.get(k) is not None for k in metric_keys)
-                if has_any:
-                    fmp_results[sym] = m
-
-        # Phase 2: yfinance for symbols missing RSI (not just missing entirely)
-        missing_rsi = [
-            s for s in symbols if s not in fmp_results or fmp_results[s].get("rsi_14") is None
-        ]
-        yf_results: dict[str, dict] = {}
-        if missing_rsi:
-            if fmp_attempted:
-                self._stats["stock"]["yf_fallbacks"] += 1
-            yf_list = self._batch_stock_metrics_yfinance(missing_rsi)
-            self._stats["stock"]["yf_calls"] += 1
-            for m in yf_list:
-                sym = m["symbol"]
-                if sym in fmp_results:
-                    # Field-level merge: fill only None fields from yfinance
-                    for k, v in m.items():
-                        if k != "symbol" and fmp_results[sym].get(k) is None and v is not None:
-                            fmp_results[sym][k] = v
-                else:
-                    yf_results[sym] = m
-
-        # Merge: FMP takes priority, yfinance fills gaps
-        results = []
-        for s in symbols:
-            if s in fmp_results:
-                results.append(fmp_results[s])
-            elif s in yf_results:
-                results.append(yf_results[s])
+        frames = self._alpaca_frames(symbols, "stock")
+        by_symbol: dict[str, dict] = {}
+        missing = []
+        for sym in symbols:
+            entry = self._stock_metrics_from_frame(sym, frames.get(sym))
+            if entry["rsi_14"] is not None:
+                by_symbol[sym] = entry
             else:
-                results.append(
-                    {
-                        "symbol": s,
-                        "rsi_14": None,
-                        "dist_from_52w_high": None,
-                        "dist_from_52w_low": None,
-                        "pe_ratio": None,
-                    }
-                )
-        return results
+                missing.append(sym)
+
+        if missing:
+            if self._alpaca is not None:
+                self._stats["stock"]["yf_fallbacks"] += 1
+            self._stats["stock"]["yf_calls"] += 1
+            for m in self._batch_stock_metrics_yfinance(missing):
+                by_symbol[m["symbol"]] = m
+        return [by_symbol[s] for s in symbols]
 
     # -------------------------------------------------------------------
     # Shared utilities (unchanged)

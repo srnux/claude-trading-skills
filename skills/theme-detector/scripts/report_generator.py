@@ -393,7 +393,7 @@ def _assess_data_quality(
     """Assess data quality and return flags.
 
     Checks FINVIZ connectivity, uptrend data freshness, and scanner
-    backend statistics (FMP failure rate, yfinance fallback usage).
+    backend statistics (symbols Alpaca did not cover).
     """
     flags = []
 
@@ -452,39 +452,16 @@ def _assess_data_quality(
     if low_lifecycle:
         flags.append(f"Lifecycle component coverage low for {len(low_lifecycle)} theme(s)")
 
-    # Scanner backend statistics (support both flat and nested formats)
+    # Scanner backend: symbols Alpaca did not return were filled from yfinance
     scanner = sources.get("scanner_backend", {})
-    for ctx_label, ctx_key in [("Stock", "stock"), ("ETF", "etf")]:
-        ctx_stats = scanner.get(ctx_key, {})
-        ctx_fmp_calls = ctx_stats.get("fmp_calls", 0)
-        ctx_fmp_failures = ctx_stats.get("fmp_failures", 0)
-        if ctx_fmp_calls > 0 and ctx_fmp_failures / ctx_fmp_calls > 0.2:
-            pct = ctx_fmp_failures / ctx_fmp_calls
-            flags.append(
-                f"FMP API ({ctx_label}): {ctx_fmp_failures}/{ctx_fmp_calls} "
-                f"calls failed ({pct:.0%})"
-            )
-            # FMP uses dual-endpoint fallback (stable → v3); a ~50% failure
-            # rate typically means one endpoint is consistently unavailable
-            # while the other succeeds. Actual data loss is lower than the
-            # failure count suggests.
-            if pct >= 0.4:
+    if scanner.get("alpaca_enabled"):
+        for label, key in (("stock", "stock"), ("ETF", "etf")):
+            missing = scanner.get(key, {}).get("alpaca_missing", 0)
+            if missing:
                 flags.append(
-                    f"  Note: FMP uses dual-endpoint fallback; "
-                    f"~{pct:.0%} failure rate likely reflects one endpoint "
-                    f"being unavailable, not {pct:.0%} data loss"
+                    f"Alpaca returned no bars for {missing} {label} symbol(s); "
+                    "yfinance used for them"
                 )
-
-    # Flat fallback for backward compat (if nested not available)
-    fmp_calls = scanner.get("fmp_calls", 0)
-    fmp_failures = scanner.get("fmp_failures", 0)
-    if fmp_calls > 0 and fmp_failures / fmp_calls > 0.2 and "stock" not in scanner:
-        pct = fmp_failures / fmp_calls
-        flags.append(f"FMP API: {fmp_failures}/{fmp_calls} calls failed ({pct:.0%})")
-
-    yf_fallbacks = scanner.get("yf_fallbacks", 0)
-    if yf_fallbacks > 0:
-        flags.append(f"yfinance fallback used {yf_fallbacks} time(s) for missing FMP data")
 
     return {
         "status": "warning" if flags else "ok",
