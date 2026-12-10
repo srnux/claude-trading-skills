@@ -119,6 +119,28 @@ def _history_row_on_or_before(row: Any, as_of_date: date) -> bool:
     return row_date <= as_of_date
 
 
+_OHLCV_FIELDS = {"Open", "High", "Low", "Close", "Adj Close", "Volume"}
+
+
+def _flatten_single_ticker(data: Optional[pd.DataFrame]) -> Optional[pd.DataFrame]:
+    """Drop the ticker level from a one-ticker yfinance download.
+
+    yfinance >= 0.2.48 returns MultiIndex columns even for a single symbol:
+    ('Volume', 'GLD') by default, ('GLD', 'Volume') with group_by='ticker'.
+    Selecting data['Volume'] then yields a DataFrame, and float() on its mean
+    fails. Keep the level that holds the OHLCV field names.
+    """
+    if data is None or not isinstance(data.columns, pd.MultiIndex):
+        return data
+    for level in range(data.columns.nlevels):
+        values = data.columns.get_level_values(level)
+        if set(values) & _OHLCV_FIELDS and values.nunique() == len(values):
+            flat = data.copy()
+            flat.columns = values
+            return flat
+    return data
+
+
 def _frame_on_or_before(data: pd.DataFrame, as_of_date: date) -> pd.DataFrame:
     """Remove invalid and post-as-of rows from a provider DataFrame.
 
@@ -526,7 +548,7 @@ class ETFScanner:
             }
             try:
                 if len(symbols) == 1:
-                    sym_data = data
+                    sym_data = _flatten_single_ticker(data)
                 else:
                     sym_data = data[symbol]
 
@@ -766,6 +788,7 @@ class ETFScanner:
                     end=(self._as_of_date + timedelta(days=1)).isoformat(),
                     progress=False,
                 )
+            data = _flatten_single_ticker(data)
             if self._as_of_date is not None:
                 data = _frame_on_or_before(data, self._as_of_date)
             self._cache[cache_key] = data

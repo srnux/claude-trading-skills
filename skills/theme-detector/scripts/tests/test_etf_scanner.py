@@ -70,6 +70,58 @@ def test_yfinance_cache_filters_before_storing(mock_yf):
     assert scanner._cache["AAPL_6mo_2026-04-06"].equals(data)
 
 
+def _multiindex_frame(symbol, fields, first_level="Price", periods=60):
+    """yfinance >= 0.2.48 single-ticker shape: columns like ('Volume', 'GLD')."""
+    index = pd.date_range("2026-01-01", periods=periods, freq="D")
+    values = {
+        "Close": np.linspace(100, 160, periods),
+        "High": np.linspace(101, 161, periods),
+        "Low": np.linspace(99, 159, periods),
+        "Volume": [1_000_000.0] * (periods - 20) + [2_000_000.0] * 20,
+    }
+    if first_level == "Price":
+        tuples = [(f, symbol) for f in fields]
+        names = ["Price", "Ticker"]
+    else:  # group_by="ticker"
+        tuples = [(symbol, f) for f in fields]
+        names = ["Ticker", "Price"]
+    columns = pd.MultiIndex.from_tuples(tuples, names=names)
+    return pd.DataFrame({c: values[f] for c, f in zip(tuples, fields)}, index=index).set_axis(
+        columns, axis=1
+    )
+
+
+@patch("etf_scanner.yf")
+def test_yfinance_volume_ratio_handles_multiindex_columns(mock_yf, capsys):
+    """yfinance 1.x returns ('Volume', 'GLD') columns for one ticker; the ratio
+    must still be a number, not a 'Series' float() error."""
+    scanner = ETFScanner()
+    mock_yf.download.return_value = _multiindex_frame("GLD", ["Close", "Volume"])
+
+    result = scanner._get_etf_volume_ratio_yfinance("GLD")
+
+    assert "Volume ratio failed" not in capsys.readouterr().err
+    assert result["vol_20d"] == 2_000_000.0
+    assert result["vol_ratio"] is not None
+    assert round(result["vol_ratio"], 4) == round(2_000_000.0 / (4_000_000.0 / 3), 4)
+
+
+@patch("etf_scanner.yf")
+def test_yfinance_single_symbol_batch_handles_ticker_first_multiindex(mock_yf, capsys):
+    """group_by='ticker' with one symbol returns ('AAPL', 'Close') columns."""
+    scanner = ETFScanner()
+    mock_yf.download.return_value = _multiindex_frame(
+        "AAPL", ["Close", "High", "Low"], first_level="Ticker"
+    )
+    mock_yf.Ticker.return_value.info = {}
+
+    [result] = scanner._batch_stock_metrics_yfinance(["AAPL"])
+
+    assert "Metrics failed" not in capsys.readouterr().err
+    assert result["rsi_14"] is not None
+    assert result["dist_from_52w_high"] is not None
+
+
 # ---------------------------------------------------------------------------
 # TestCalculateRSI
 # ---------------------------------------------------------------------------
